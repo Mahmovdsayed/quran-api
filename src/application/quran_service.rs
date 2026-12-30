@@ -1,8 +1,4 @@
-use crate::{
-    core::error::ApiError,
-    domain::models::{Chapter, Verse},
-    providers::QuranProvider,
-};
+use crate::{ core::error::ApiError, domain::models::{ Chapter, Verse }, providers::QuranProvider };
 
 pub struct QuranService<P: QuranProvider> {
     provider: P,
@@ -28,9 +24,11 @@ pub fn validate_verse_key(key: &str) -> Result<(), ApiError> {
     let chapter = parts.next().and_then(|v| v.parse::<u32>().ok());
     let verse = parts.next().and_then(|v| v.parse::<u32>().ok());
     if parts.next().is_some() || chapter.unwrap_or(0) == 0 || verse.unwrap_or(0) == 0 {
-        return Err(ApiError::BadRequest(
-            "verse_key must use the format chapter:verse (for example 1:1)".into(),
-        ));
+        return Err(
+            ApiError::BadRequest(
+                "verse_key must use the format chapter:verse (for example 1:1)".into()
+            )
+        );
     }
     Ok(())
 }

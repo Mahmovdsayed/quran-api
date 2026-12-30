@@ -1,9 +1,6 @@
 pub mod quran_foundation;
 
-use crate::{
-    core::error::ApiError,
-    domain::models::{Chapter, Verse},
-};
+use crate::{ core::error::ApiError, domain::models::{ Chapter, Verse } };
 use async_trait::async_trait;
 
 #[async_trait]

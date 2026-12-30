@@ -16,7 +16,7 @@ impl OAuthScope {
     pub fn as_str(self, legacy_content: bool) -> &'static str {
         if legacy_content {
             match self {
-                Self::ContentQuranRead
+                | Self::ContentQuranRead
                 | Self::ContentTranslationsRead
                 | Self::ContentTafsirsRead
                 | Self::ContentAudioRead

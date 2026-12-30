@@ -1,13 +1,10 @@
 use crate::{
     core::error::ApiError,
-    infrastructure::{
-        memory_cache::MemoryCache,
-        singleflight::{FlightRole, SingleFlight},
-    },
+    infrastructure::{ memory_cache::MemoryCache, singleflight::{ FlightRole, SingleFlight } },
 };
-use redis::{AsyncCommands, aio::ConnectionManager};
-use serde::{Serialize, de::DeserializeOwned};
-use std::{future::Future, sync::Arc, time::Duration};
+use redis::{ AsyncCommands, aio::ConnectionManager };
+use serde::{ Serialize, de::DeserializeOwned };
+use std::{ future::Future, sync::Arc, time::Duration };
 use tracing::warn;
 
 #[derive(Clone)]
@@ -19,9 +16,7 @@ pub struct RedisCache {
 impl RedisCache {
     pub async fn new(redis_url: &str, ttl_seconds: u64) -> Result<Self, ApiError> {
         let client = redis::Client::open(redis_url).map_err(|_| ApiError::Unavailable)?;
-        let connection = ConnectionManager::new(client)
-            .await
-            .map_err(|_| ApiError::Unavailable)?;
+        let connection = ConnectionManager::new(client).await.map_err(|_| ApiError::Unavailable)?;
         Ok(Self {
             connection,
             ttl: Duration::from_secs(ttl_seconds.max(1)),
@@ -39,13 +34,10 @@ impl RedisCache {
     pub async fn set_raw(&self, key: &str, value: &str, ttl: Duration) -> Result<(), ApiError> {
         let mut connection = self.connection.clone();
         let secs = ttl.as_secs().max(1);
-        connection
-            .set_ex::<_, _, ()>(key, value, secs)
-            .await
-            .map_err(|error| {
-                warn!(error = %error, "redis cache write failed");
-                ApiError::Unavailable
-            })
+        connection.set_ex::<_, _, ()>(key, value, secs).await.map_err(|error| {
+            warn!(error = %error, "redis cache write failed");
+            ApiError::Unavailable
+        })
     }
 
     pub async fn delete(&self, key: &str) -> Result<(), ApiError> {
@@ -58,9 +50,7 @@ impl RedisCache {
 
     pub async fn get<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>, ApiError> {
         let value = self.get_raw(key).await?;
-        value
-            .map(|json| serde_json::from_str(&json).map_err(|_| ApiError::Internal))
-            .transpose()
+        value.map(|json| serde_json::from_str(&json).map_err(|_| ApiError::Internal)).transpose()
     }
 
     pub async fn set<T: Serialize>(&self, key: &str, value: &T) -> Result<(), ApiError> {
@@ -93,12 +83,8 @@ impl TieredCache {
         if let Some(value) = self.l1.get(key).await {
             return Some(value);
         }
-        if let Some(redis) = &self.l2
-            && let Ok(Some(value)) = redis.get_raw(key).await
-        {
-            self.l1
-                .set(key.to_owned(), value.clone(), Duration::from_secs(60))
-                .await;
+        if let Some(redis) = &self.l2 && let Ok(Some(value)) = redis.get_raw(key).await {
+            self.l1.set(key.to_owned(), value.clone(), Duration::from_secs(60)).await;
             return Some(value);
         }
         None
@@ -125,15 +111,17 @@ impl TieredCache {
         &self,
         key: &str,
         ttl: Duration,
-        loader: F,
-    ) -> Result<T, ApiError>
-    where
-        T: Serialize + DeserializeOwned,
-        F: FnOnce() -> Fut,
-        Fut: Future<Output = Result<T, ApiError>>,
+        loader: F
+    )
+        -> Result<T, ApiError>
+        where
+            T: Serialize + DeserializeOwned,
+            F: FnOnce() -> Fut,
+            Fut: Future<Output = Result<T, ApiError>>
     {
-        if let Some(raw) = self.get_raw(key).await
-            && let Ok(value) = serde_json::from_str::<T>(&raw)
+        if
+            let Some(raw) = self.get_raw(key).await &&
+            let Ok(value) = serde_json::from_str::<T>(&raw)
         {
             return Ok(value);
         }
@@ -142,8 +130,9 @@ impl TieredCache {
         match role {
             FlightRole::Follower(notify) => {
                 notify.notified().await;
-                if let Some(raw) = self.get_raw(key).await
-                    && let Ok(value) = serde_json::from_str::<T>(&raw)
+                if
+                    let Some(raw) = self.get_raw(key).await &&
+                    let Ok(value) = serde_json::from_str::<T>(&raw)
                 {
                     return Ok(value);
                 }
@@ -154,8 +143,9 @@ impl TieredCache {
                 Ok(value)
             }
             FlightRole::Leader(_guard) => {
-                if let Some(raw) = self.get_raw(key).await
-                    && let Ok(value) = serde_json::from_str::<T>(&raw)
+                if
+                    let Some(raw) = self.get_raw(key).await &&
+                    let Ok(value) = serde_json::from_str::<T>(&raw)
                 {
                     return Ok(value);
                 }

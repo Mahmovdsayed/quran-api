@@ -85,7 +85,11 @@ impl Config {
 
         let redis_url = {
             let value = get("REDIS_URL");
-            if value.is_empty() { None } else { Some(value) }
+            if value.is_empty() {
+                None
+            } else {
+                Some(value)
+            }
         };
 
         let config = Self {
@@ -111,9 +115,9 @@ impl Config {
         };
 
         if config.quran_client_id.is_empty() || config.quran_client_secret.is_empty() {
-            return Err(ApiError::Configuration(
-                "QURAN_CLIENT_ID or QURAN_CLIENT_SECRET is missing".into(),
-            ));
+            return Err(
+                ApiError::Configuration("QURAN_CLIENT_ID or QURAN_CLIENT_SECRET is missing".into())
+            );
         }
 
         Ok(config)

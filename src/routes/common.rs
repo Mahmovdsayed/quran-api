@@ -1,11 +1,8 @@
 use crate::{
-    core::{
-        http_response::{ApiResult, err_response, ok_response},
-        request::QueryParams,
-    },
+    core::{ http_response::{ ApiResult, err_response, ok_response }, request::QueryParams },
     domain::scopes::OAuthScope,
-    infrastructure::{observability::new_request_id, rate_limit::RateLimiter},
-    providers::quran_foundation::adapter::{CacheProfile, QuranFoundationProvider},
+    infrastructure::{ observability::new_request_id, rate_limit::RateLimiter },
+    providers::quran_foundation::adapter::{ CacheProfile, QuranFoundationProvider },
 };
 use serde_json::Value;
 use std::sync::Arc;
@@ -122,14 +119,10 @@ pub async fn proxy_content(
     path: &str,
     query: &QueryParams,
     scope: OAuthScope,
-    profile: CacheProfile,
+    profile: CacheProfile
 ) -> ApiResult<Value> {
     let request_id = new_request_id();
-    match state
-        .provider
-        .get_content(path, query, scope, profile)
-        .await
-    {
+    match state.provider.get_content(path, query, scope, profile).await {
         Ok(data) => {
             info!(request_id = %request_id, path = %path, "content request completed");
             ok_response(data, request_id)

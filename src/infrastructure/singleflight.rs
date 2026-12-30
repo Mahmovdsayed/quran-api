@@ -1,5 +1,5 @@
-use std::{collections::HashMap, sync::Arc};
-use tokio::sync::{Mutex, Notify};
+use std::{ collections::HashMap, sync::Arc };
+use tokio::sync::{ Mutex, Notify };
 
 pub struct SingleFlight {
     in_flight: Arc<Mutex<HashMap<String, Arc<Notify>>>>,

@@ -4,19 +4,12 @@ use serde_json::Value;
 use std::time::Duration;
 
 use crate::{
-    core::{
-        config::Config,
-        error::ApiError,
-        request::{QueryParams, build_query_string},
-    },
-    domain::{
-        models::{Chapter, Verse},
-        scopes::OAuthScope,
-    },
-    infrastructure::cache::{RedisCache, TieredCache},
+    core::{ config::Config, error::ApiError, request::{ QueryParams, build_query_string } },
+    domain::{ models::{ Chapter, Verse }, scopes::OAuthScope },
+    infrastructure::cache::{ RedisCache, TieredCache },
     providers::{
         QuranProvider,
-        quran_foundation::client::{QuranFoundationClient, UpstreamTarget},
+        quran_foundation::client::{ QuranFoundationClient, UpstreamTarget },
     },
 };
 
@@ -96,17 +89,9 @@ impl QuranFoundationProvider {
         path: &str,
         query: &QueryParams,
         scope: OAuthScope,
-        profile: CacheProfile,
+        profile: CacheProfile
     ) -> Result<Value, ApiError> {
-        self.fetch_cached(
-            UpstreamTarget::Content,
-            "content",
-            path,
-            query,
-            scope,
-            profile,
-        )
-        .await
+        self.fetch_cached(UpstreamTarget::Content, "content", path, query, scope, profile).await
     }
 
     pub async fn get_search(&self, path: &str, query: &QueryParams) -> Result<Value, ApiError> {
@@ -116,9 +101,8 @@ impl QuranFoundationProvider {
             path,
             query,
             OAuthScope::Search,
-            CacheProfile::Search,
-        )
-        .await
+            CacheProfile::Search
+        ).await
     }
 
     pub async fn get_reflect(&self, path: &str, query: &QueryParams) -> Result<Value, ApiError> {
@@ -128,9 +112,8 @@ impl QuranFoundationProvider {
             path,
             query,
             OAuthScope::QuranReflectRead,
-            CacheProfile::Default,
-        )
-        .await
+            CacheProfile::Default
+        ).await
     }
 
     async fn fetch_cached(
@@ -140,23 +123,17 @@ impl QuranFoundationProvider {
         path: &str,
         query: &QueryParams,
         scope: OAuthScope,
-        profile: CacheProfile,
+        profile: CacheProfile
     ) -> Result<Value, ApiError> {
         let ttl = self.ttl_for(profile);
         if ttl.is_zero() {
             return self.client.get_value(target, path, query, scope).await;
         }
-        let resource_key = format!(
-            "{}{}",
-            path.trim_start_matches('/'),
-            build_query_string(query)
-        );
+        let resource_key = format!("{}{}", path.trim_start_matches('/'), build_query_string(query));
         let cache_key = RedisCache::key(namespace, &resource_key);
-        self.cache
-            .get_or_load(&cache_key, ttl, || {
-                self.client.get_value(target, path, query, scope)
-            })
-            .await
+        self.cache.get_or_load(&cache_key, ttl, || {
+            self.client.get_value(target, path, query, scope)
+        }).await
     }
 
     pub fn client(&self) -> &QuranFoundationClient {
@@ -175,32 +152,30 @@ impl QuranProvider for QuranFoundationProvider {
         if let Some(language) = language {
             query.insert("language".to_owned(), language.to_owned());
         }
-        let value = self
-            .get_content(
-                "chapters",
-                &query,
-                OAuthScope::ContentQuranRead,
-                CacheProfile::Metadata,
-            )
-            .await?;
-        let envelope: ChaptersEnvelope =
-            serde_json::from_value(value).map_err(|_| ApiError::UpstreamDecode)?;
+        let value = self.get_content(
+            "chapters",
+            &query,
+            OAuthScope::ContentQuranRead,
+            CacheProfile::Metadata
+        ).await?;
+        let envelope: ChaptersEnvelope = serde_json
+            ::from_value(value)
+            .map_err(|_| ApiError::UpstreamDecode)?;
         Ok(envelope.chapters)
     }
 
     async fn verse(&self, verse_key: &str) -> Result<Verse, ApiError> {
         let path = format!("verses/by_key/{}", urlencoding::encode(verse_key));
         let query = QueryParams::new();
-        let value = self
-            .get_content(
-                &path,
-                &query,
-                OAuthScope::ContentQuranRead,
-                CacheProfile::Default,
-            )
-            .await?;
-        let envelope: VerseEnvelope =
-            serde_json::from_value(value).map_err(|_| ApiError::UpstreamDecode)?;
+        let value = self.get_content(
+            &path,
+            &query,
+            OAuthScope::ContentQuranRead,
+            CacheProfile::Default
+        ).await?;
+        let envelope: VerseEnvelope = serde_json
+            ::from_value(value)
+            .map_err(|_| ApiError::UpstreamDecode)?;
         Ok(envelope.verse)
     }
 }

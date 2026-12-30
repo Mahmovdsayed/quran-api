@@ -1,7 +1,8 @@
 use quran_api::{
-    AppState, build_router,
+    AppState,
+    build_router,
     core::config::Config,
-    infrastructure::{observability::init_tracing, rate_limit::RateLimiter},
+    infrastructure::{ observability::init_tracing, rate_limit::RateLimiter },
     providers::quran_foundation::adapter::QuranFoundationProvider,
 };
 use std::sync::Arc;
@@ -15,12 +16,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let port = config.port;
     let rate_limiter = match config.redis_url.as_deref() {
         Some(url) if !url.is_empty() => {
-            match RateLimiter::new(
-                url,
-                config.rate_limit_max_requests,
-                config.rate_limit_window_seconds,
-            )
-            .await
+            match
+                RateLimiter::new(
+                    url,
+                    config.rate_limit_max_requests,
+                    config.rate_limit_window_seconds
+                ).await
             {
                 Ok(limiter) => Some(limiter),
                 Err(_) => {

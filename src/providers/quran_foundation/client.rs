@@ -1,18 +1,14 @@
 use crate::{
-    core::{
-        config::Config,
-        error::ApiError,
-        request::{QueryParams, build_query_string},
-    },
+    core::{ config::Config, error::ApiError, request::{ QueryParams, build_query_string } },
     domain::scopes::OAuthScope,
     providers::quran_foundation::oauth::TokenManager,
 };
 use http::StatusCode;
-use reqwest::{Client, Response};
+use reqwest::{ Client, Response };
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use tracing::{info, warn};
+use std::time::{ Duration, Instant, SystemTime, UNIX_EPOCH };
+use tracing::{ info, warn };
 
 pub enum UpstreamTarget {
     Content,
@@ -44,14 +40,8 @@ impl QuranFoundationClient {
         Ok(Self {
             client,
             content_base_url: config.quran_api_base_url.trim_end_matches('/').to_owned(),
-            search_base_url: config
-                .quran_search_base_url
-                .trim_end_matches('/')
-                .to_owned(),
-            reflect_base_url: config
-                .quran_reflect_base_url
-                .trim_end_matches('/')
-                .to_owned(),
+            search_base_url: config.quran_search_base_url.trim_end_matches('/').to_owned(),
+            reflect_base_url: config.quran_reflect_base_url.trim_end_matches('/').to_owned(),
             client_id: config.quran_client_id.clone(),
             max_retries: config.http_max_retries,
             tokens,
@@ -79,8 +69,7 @@ impl QuranFoundationClient {
             .header("x-auth-token", access_token)
             .header("x-client-id", &self.client_id)
             .header("accept", "application/json")
-            .send()
-            .await
+            .send().await
     }
 
     pub async fn get_json<T: DeserializeOwned>(
@@ -88,7 +77,7 @@ impl QuranFoundationClient {
         target: UpstreamTarget,
         path: &str,
         query: &QueryParams,
-        scope: OAuthScope,
+        scope: OAuthScope
     ) -> Result<T, ApiError> {
         let url = self.build_url(target, path, query);
         let started = Instant::now();
@@ -123,8 +112,9 @@ impl QuranFoundationClient {
                 continue;
             }
 
-            if (status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error())
-                && attempt < self.max_retries
+            if
+                (status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error()) &&
+                attempt < self.max_retries
             {
                 let retry_after = parse_retry_after(&response);
                 attempt += 1;
@@ -160,7 +150,7 @@ impl QuranFoundationClient {
         target: UpstreamTarget,
         path: &str,
         query: &QueryParams,
-        scope: OAuthScope,
+        scope: OAuthScope
     ) -> Result<Value, ApiError> {
         self.get_json(target, path, query, scope).await
     }
@@ -180,12 +170,10 @@ fn backoff_delay(attempt: u32, retry_after: Option<Duration>) -> Duration {
     if let Some(delay) = retry_after {
         return delay;
     }
-    let base_ms = 120u64.saturating_mul(1u64 << attempt.min(5));
-    let jitter_ms = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .subsec_nanos() as u64
-        % 80;
+    let base_ms = (120u64).saturating_mul(1u64 << attempt.min(5));
+    let jitter_ms =
+        (SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().subsec_nanos() as u64) %
+        80;
     Duration::from_millis((base_ms + jitter_ms).min(4000))
 }
 
@@ -196,19 +184,23 @@ async fn map_upstream_status(status: StatusCode, response: Response) -> ApiError
             ApiError::BadRequest(body_message.unwrap_or_else(|| "Invalid upstream request".into()))
         }
         StatusCode::UNAUTHORIZED => ApiError::Unauthorized,
-        StatusCode::FORBIDDEN => ApiError::Forbidden(
-            body_message.unwrap_or_else(|| "Insufficient permissions or OAuth scope".into()),
-        ),
-        StatusCode::NOT_FOUND => ApiError::NotFound(
-            body_message.unwrap_or_else(|| "Requested resource was not found".into()),
-        ),
+        StatusCode::FORBIDDEN =>
+            ApiError::Forbidden(
+                body_message.unwrap_or_else(|| "Insufficient permissions or OAuth scope".into())
+            ),
+        StatusCode::NOT_FOUND =>
+            ApiError::NotFound(
+                body_message.unwrap_or_else(|| "Requested resource was not found".into())
+            ),
         StatusCode::TOO_MANY_REQUESTS => ApiError::RateLimited,
         s if s.is_server_error() => ApiError::Unavailable,
-        s => ApiError::UpstreamStatus {
-            status: s.as_u16(),
-            message: body_message
-                .unwrap_or_else(|| format!("Upstream provider returned HTTP {}", s.as_u16())),
-        },
+        s =>
+            ApiError::UpstreamStatus {
+                status: s.as_u16(),
+                message: body_message.unwrap_or_else(||
+                    format!("Upstream provider returned HTTP {}", s.as_u16())
+                ),
+            },
     }
 }
 
@@ -219,9 +211,7 @@ async fn extract_error_message(response: Response) -> Option<String> {
     }
     if let Ok(json) = serde_json::from_str::<Value>(&text) {
         for key in ["message", "error", "error_description", "detail"] {
-            if let Some(value) = json.get(key).and_then(Value::as_str)
-                && !value.trim().is_empty()
-            {
+            if let Some(value) = json.get(key).and_then(Value::as_str) && !value.trim().is_empty() {
                 return Some(value.to_owned());
             }
         }
