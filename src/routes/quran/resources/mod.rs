@@ -1,0 +1,11 @@
+pub mod chapter_infos;
+pub mod chapter_reciters;
+pub mod languages;
+pub mod recitation_info;
+pub mod recitation_styles;
+pub mod recitations;
+pub mod tafsir_info;
+pub mod tafsirs;
+pub mod translation_info;
+pub mod translations;
+pub mod verse_media;

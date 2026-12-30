@@ -1,0 +1,10 @@
+pub mod by_chapter;
+pub mod by_hizb;
+pub mod by_juz;
+pub mod by_key;
+pub mod by_manzil;
+pub mod by_page;
+pub mod by_range;
+pub mod by_rub_el_hizb;
+pub mod by_ruku;
+pub mod random;

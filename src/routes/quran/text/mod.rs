@@ -1,0 +1,10 @@
+pub mod code_v1;
+pub mod code_v2;
+pub mod imlaei;
+pub mod imlaei_simple;
+pub mod indopak;
+pub mod indopak_nastaleeq;
+pub mod qpc_hafs;
+pub mod uthmani;
+pub mod uthmani_simple;
+pub mod uthmani_tajweed;
