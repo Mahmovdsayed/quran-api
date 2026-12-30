@@ -1,14 +1,18 @@
 use crate::{
-    core::{ config::Config, error::ApiError, request::{ QueryParams, build_query_string } },
+    core::{
+        config::Config,
+        error::ApiError,
+        request::{QueryParams, build_query_string},
+    },
     domain::scopes::OAuthScope,
     providers::quran_foundation::oauth::TokenManager,
 };
 use http::StatusCode;
-use reqwest::{ Client, Response };
+use reqwest::{Client, Response};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use std::time::{ Duration, Instant, SystemTime, UNIX_EPOCH };
-use tracing::{ info, warn };
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tracing::{info, warn};
 
 pub enum UpstreamTarget {
     Content,
@@ -22,15 +26,20 @@ pub struct QuranFoundationClient {
     search_base_url: String,
     reflect_base_url: String,
     client_id: String,
+    request_timeout: Duration,
+    total_budget: Duration,
     max_retries: u32,
     tokens: TokenManager,
 }
 
 impl QuranFoundationClient {
     pub fn new(config: &Config) -> Result<Self, ApiError> {
+        let request_timeout = Duration::from_secs(config.http_timeout_seconds.max(1));
         let client = Client::builder()
-            .connect_timeout(Duration::from_secs(config.http_connect_timeout_seconds))
-            .timeout(Duration::from_secs(config.http_timeout_seconds))
+            .connect_timeout(Duration::from_secs(
+                config.http_connect_timeout_seconds.max(1),
+            ))
+            .timeout(request_timeout)
             .pool_max_idle_per_host(32)
             .build()
             .map_err(|_| ApiError::Unavailable)?;
@@ -40,9 +49,17 @@ impl QuranFoundationClient {
         Ok(Self {
             client,
             content_base_url: config.quran_api_base_url.trim_end_matches('/').to_owned(),
-            search_base_url: config.quran_search_base_url.trim_end_matches('/').to_owned(),
-            reflect_base_url: config.quran_reflect_base_url.trim_end_matches('/').to_owned(),
+            search_base_url: config
+                .quran_search_base_url
+                .trim_end_matches('/')
+                .to_owned(),
+            reflect_base_url: config
+                .quran_reflect_base_url
+                .trim_end_matches('/')
+                .to_owned(),
             client_id: config.quran_client_id.clone(),
+            request_timeout,
+            total_budget: Duration::from_secs(config.http_total_budget_seconds.max(2)),
             max_retries: config.http_max_retries,
             tokens,
         })
@@ -63,13 +80,26 @@ impl QuranFoundationClient {
         }
     }
 
-    async fn send_once(&self, url: &str, access_token: &str) -> Result<Response, reqwest::Error> {
+    fn remaining_budget(&self, started: Instant) -> Option<Duration> {
+        self.total_budget
+            .checked_sub(started.elapsed())
+            .filter(|d| !d.is_zero())
+    }
+
+    async fn send_once(
+        &self,
+        url: &str,
+        access_token: &str,
+        timeout: Duration,
+    ) -> Result<Response, reqwest::Error> {
         self.client
             .get(url)
+            .timeout(timeout)
             .header("x-auth-token", access_token)
             .header("x-client-id", &self.client_id)
             .header("accept", "application/json")
-            .send().await
+            .send()
+            .await
     }
 
     pub async fn get_json<T: DeserializeOwned>(
@@ -77,7 +107,7 @@ impl QuranFoundationClient {
         target: UpstreamTarget,
         path: &str,
         query: &QueryParams,
-        scope: OAuthScope
+        scope: OAuthScope,
     ) -> Result<T, ApiError> {
         let url = self.build_url(target, path, query);
         let started = Instant::now();
@@ -85,17 +115,62 @@ impl QuranFoundationClient {
         let mut attempt: u32 = 0;
 
         loop {
+            let Some(remaining) = self.remaining_budget(started) else {
+                warn!(
+                    upstream = "quran_foundation",
+                    latency_ms = started.elapsed().as_millis() as u64,
+                    "Upstream request budget exhausted"
+                );
+                return Err(ApiError::Unavailable);
+            };
+            let effective_timeout = remaining.min(self.request_timeout);
+
             let token = self.tokens.access_token(scope).await?;
-            let response = match self.send_once(&url, &token).await {
-                Ok(resp) => resp,
-                Err(error) => {
+            let send_result = tokio::time::timeout(
+                effective_timeout,
+                self.send_once(&url, &token, effective_timeout),
+            )
+            .await;
+
+            let response = match send_result {
+                Ok(Ok(resp)) => resp,
+                Ok(Err(error)) => {
                     if attempt < self.max_retries && (error.is_timeout() || error.is_connect()) {
                         attempt += 1;
-                        tokio::time::sleep(backoff_delay(attempt, None)).await;
-                        continue;
+                        if let Some(delay) =
+                            capped_backoff(attempt, None, started, self.total_budget)
+                        {
+                            tokio::time::sleep(delay).await;
+                            continue;
+                        }
                     }
-                    warn!(upstream = "quran_foundation", error = %error, "Upstream request failed");
+                    warn!(
+                        upstream = "quran_foundation",
+                        latency_ms = started.elapsed().as_millis() as u64,
+                        error = %error,
+                        "Upstream request failed"
+                    );
+                    if error.is_timeout() {
+                        return Err(ApiError::Unavailable);
+                    }
                     return Err(ApiError::Upstream);
+                }
+                Err(_) => {
+                    if attempt < self.max_retries {
+                        attempt += 1;
+                        if let Some(delay) =
+                            capped_backoff(attempt, None, started, self.total_budget)
+                        {
+                            tokio::time::sleep(delay).await;
+                            continue;
+                        }
+                    }
+                    warn!(
+                        upstream = "quran_foundation",
+                        latency_ms = started.elapsed().as_millis() as u64,
+                        "Upstream request timed out"
+                    );
+                    return Err(ApiError::Unavailable);
                 }
             };
 
@@ -112,14 +187,17 @@ impl QuranFoundationClient {
                 continue;
             }
 
-            if
-                (status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error()) &&
-                attempt < self.max_retries
+            if (status == StatusCode::TOO_MANY_REQUESTS || status.is_server_error())
+                && attempt < self.max_retries
             {
                 let retry_after = parse_retry_after(&response);
                 attempt += 1;
-                tokio::time::sleep(backoff_delay(attempt, retry_after)).await;
-                continue;
+                if let Some(delay) =
+                    capped_backoff(attempt, retry_after, started, self.total_budget)
+                {
+                    tokio::time::sleep(delay).await;
+                    continue;
+                }
             }
 
             let elapsed_ms = started.elapsed().as_millis() as u64;
@@ -134,14 +212,29 @@ impl QuranFoundationClient {
                 return Err(map_upstream_status(status, response).await);
             }
 
-            return response.json::<T>().await.map_err(|error| {
-                warn!(
-                    upstream = "quran_foundation",
-                    error = %error,
-                    "Upstream response decoding failed"
-                );
-                ApiError::UpstreamDecode
-            });
+            let decode_timeout = self
+                .remaining_budget(started)
+                .unwrap_or(Duration::from_secs(1))
+                .min(self.request_timeout);
+            return match tokio::time::timeout(decode_timeout, response.json::<T>()).await {
+                Ok(Ok(data)) => Ok(data),
+                Ok(Err(error)) => {
+                    warn!(
+                        upstream = "quran_foundation",
+                        error = %error,
+                        "Upstream response decoding failed"
+                    );
+                    Err(ApiError::UpstreamDecode)
+                }
+                Err(_) => {
+                    warn!(
+                        upstream = "quran_foundation",
+                        latency_ms = started.elapsed().as_millis() as u64,
+                        "Upstream response body timed out"
+                    );
+                    Err(ApiError::Unavailable)
+                }
+            };
         }
     }
 
@@ -150,7 +243,7 @@ impl QuranFoundationClient {
         target: UpstreamTarget,
         path: &str,
         query: &QueryParams,
-        scope: OAuthScope
+        scope: OAuthScope,
     ) -> Result<Value, ApiError> {
         self.get_json(target, path, query, scope).await
     }
@@ -166,14 +259,31 @@ fn parse_retry_after(response: &Response) -> Option<Duration> {
     Some(Duration::from_secs(secs.min(10)))
 }
 
+fn capped_backoff(
+    attempt: u32,
+    retry_after: Option<Duration>,
+    started: Instant,
+    total_budget: Duration,
+) -> Option<Duration> {
+    let remaining = total_budget.checked_sub(started.elapsed())?;
+    if remaining <= Duration::from_millis(200) {
+        return None;
+    }
+    let desired = backoff_delay(attempt, retry_after);
+    let max_sleep = remaining.saturating_sub(Duration::from_millis(200));
+    Some(desired.min(max_sleep))
+}
+
 fn backoff_delay(attempt: u32, retry_after: Option<Duration>) -> Duration {
     if let Some(delay) = retry_after {
         return delay;
     }
     let base_ms = (120u64).saturating_mul(1u64 << attempt.min(5));
-    let jitter_ms =
-        (SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().subsec_nanos() as u64) %
-        80;
+    let jitter_ms = (SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .subsec_nanos() as u64)
+        % 80;
     Duration::from_millis((base_ms + jitter_ms).min(4000))
 }
 
@@ -184,23 +294,19 @@ async fn map_upstream_status(status: StatusCode, response: Response) -> ApiError
             ApiError::BadRequest(body_message.unwrap_or_else(|| "Invalid upstream request".into()))
         }
         StatusCode::UNAUTHORIZED => ApiError::Unauthorized,
-        StatusCode::FORBIDDEN =>
-            ApiError::Forbidden(
-                body_message.unwrap_or_else(|| "Insufficient permissions or OAuth scope".into())
-            ),
-        StatusCode::NOT_FOUND =>
-            ApiError::NotFound(
-                body_message.unwrap_or_else(|| "Requested resource was not found".into())
-            ),
+        StatusCode::FORBIDDEN => ApiError::Forbidden(
+            body_message.unwrap_or_else(|| "Insufficient permissions or OAuth scope".into()),
+        ),
+        StatusCode::NOT_FOUND => ApiError::NotFound(
+            body_message.unwrap_or_else(|| "Requested resource was not found".into()),
+        ),
         StatusCode::TOO_MANY_REQUESTS => ApiError::RateLimited,
         s if s.is_server_error() => ApiError::Unavailable,
-        s =>
-            ApiError::UpstreamStatus {
-                status: s.as_u16(),
-                message: body_message.unwrap_or_else(||
-                    format!("Upstream provider returned HTTP {}", s.as_u16())
-                ),
-            },
+        s => ApiError::UpstreamStatus {
+            status: s.as_u16(),
+            message: body_message
+                .unwrap_or_else(|| format!("Upstream provider returned HTTP {}", s.as_u16())),
+        },
     }
 }
 
@@ -211,7 +317,9 @@ async fn extract_error_message(response: Response) -> Option<String> {
     }
     if let Ok(json) = serde_json::from_str::<Value>(&text) {
         for key in ["message", "error", "error_description", "detail"] {
-            if let Some(value) = json.get(key).and_then(Value::as_str) && !value.trim().is_empty() {
+            if let Some(value) = json.get(key).and_then(Value::as_str)
+                && !value.trim().is_empty()
+            {
                 return Some(value.to_owned());
             }
         }

@@ -1,4 +1,7 @@
-use crate::core::{ error::ApiError, response::{ ErrorBody, ErrorResponse } };
+use crate::core::{
+    error::ApiError,
+    response::{ErrorBody, ErrorResponse},
+};
 
 pub fn error_payload(error: &ApiError, request_id: impl Into<String>) -> ErrorResponse {
     ErrorResponse {

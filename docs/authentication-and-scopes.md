@@ -5,14 +5,16 @@
 ## OAuth2 Token Flow
 
 1. A route invokes `QuranFoundationProvider` with the single `OAuthScope` required for that upstream endpoint.
-2. `TokenManager` (`src/providers/quran_foundation/oauth.rs`) checks its in-memory per-scope cache under a `tokio::sync::Mutex`.
+2. `TokenManager` (`src/providers/quran_foundation/oauth.rs`) checks its in-memory per-scope cache under a `tokio::sync::RwLock` (read lock only on cache hits).
 3. If a non-expired token exists for that scope, it is returned immediately.
-4. Otherwise, `TokenManager` executes:
+4. On a cache miss, the read lock is released and a per-scope `SingleFlight` coordinates token acquisition so concurrent requests do not hold the cache lock during network I/O or trigger duplicate token exchanges.
+5. The leader executes with an explicit timeout (`OAUTH_TIMEOUT_SECONDS`, default `8s`):
    - `POST {QURAN_OAUTH_BASE_URL}/oauth2/token`
    - Authorization: HTTP Basic (`QURAN_CLIENT_ID`, `QURAN_CLIENT_SECRET`)
    - Form body: `grant_type=client_credentials&scope={scope}`
-5. The returned token is cached for `expires_in.saturating_sub(60).max(1)` seconds so tokens refresh before expiry.
-6. Every upstream API request attaches:
+6. Token request timeouts return `503 SERVICE_UNAVAILABLE` rather than hanging.
+7. The returned token is cached for `expires_in.saturating_sub(60).max(1)` seconds so tokens refresh before expiry.
+8. Every upstream API request attaches:
    - `x-auth-token: {access_token}`
    - `x-client-id: {QURAN_CLIENT_ID}`
    - `accept: application/json`

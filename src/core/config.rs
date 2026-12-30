@@ -10,6 +10,9 @@ pub struct Config {
     pub quran_client_secret: String,
     pub quran_oauth_legacy_scope: bool,
     pub redis_url: Option<String>,
+    pub redis_connect_timeout_ms: u64,
+    pub redis_operation_timeout_ms: u64,
+    pub redis_cooldown_seconds: u64,
     pub rate_limit_max_requests: u64,
     pub rate_limit_window_seconds: u64,
     pub cache_ttl_seconds: u64,
@@ -17,8 +20,10 @@ pub struct Config {
     pub cache_audio_ttl_seconds: u64,
     pub cache_search_ttl_seconds: u64,
     pub l1_cache_max_entries: usize,
+    pub oauth_timeout_seconds: u64,
     pub http_timeout_seconds: u64,
     pub http_connect_timeout_seconds: u64,
+    pub http_total_budget_seconds: u64,
     pub http_max_retries: u32,
     pub port: u16,
 }
@@ -85,11 +90,7 @@ impl Config {
 
         let redis_url = {
             let value = get("REDIS_URL");
-            if value.is_empty() {
-                None
-            } else {
-                Some(value)
-            }
+            if value.is_empty() { None } else { Some(value) }
         };
 
         let config = Self {
@@ -101,6 +102,10 @@ impl Config {
             quran_client_secret: get("QURAN_CLIENT_SECRET"),
             quran_oauth_legacy_scope: parse_bool("QURAN_OAUTH_LEGACY_SCOPE", false),
             redis_url,
+            redis_connect_timeout_ms: parse_u64("REDIS_CONNECT_TIMEOUT_MS", 1500).clamp(100, 10000),
+            redis_operation_timeout_ms: parse_u64("REDIS_OPERATION_TIMEOUT_MS", 800)
+                .clamp(50, 5000),
+            redis_cooldown_seconds: parse_u64("REDIS_COOLDOWN_SECONDS", 30).clamp(5, 300),
             rate_limit_max_requests: parse_u64("RATE_LIMIT_MAX_REQUESTS", 120),
             rate_limit_window_seconds: parse_u64("RATE_LIMIT_WINDOW_SECONDS", 60),
             cache_ttl_seconds: parse_u64("CACHE_TTL_SECONDS", 300),
@@ -108,16 +113,18 @@ impl Config {
             cache_audio_ttl_seconds: parse_u64("CACHE_AUDIO_TTL_SECONDS", 900),
             cache_search_ttl_seconds: parse_u64("CACHE_SEARCH_TTL_SECONDS", 60),
             l1_cache_max_entries: parse_u64("L1_CACHE_MAX_ENTRIES", 2048).max(64) as usize,
-            http_timeout_seconds: parse_u64("HTTP_TIMEOUT_SECONDS", 15).max(1),
-            http_connect_timeout_seconds: parse_u64("HTTP_CONNECT_TIMEOUT_SECONDS", 5).max(1),
+            oauth_timeout_seconds: parse_u64("OAUTH_TIMEOUT_SECONDS", 8).clamp(1, 30),
+            http_timeout_seconds: parse_u64("HTTP_TIMEOUT_SECONDS", 12).clamp(1, 60),
+            http_connect_timeout_seconds: parse_u64("HTTP_CONNECT_TIMEOUT_SECONDS", 4).clamp(1, 30),
+            http_total_budget_seconds: parse_u64("HTTP_TOTAL_BUDGET_SECONDS", 25).clamp(2, 60),
             http_max_retries: parse_u64("HTTP_MAX_RETRIES", 2).min(5) as u32,
             port: parse_u64("PORT", 3000) as u16,
         };
 
         if config.quran_client_id.is_empty() || config.quran_client_secret.is_empty() {
-            return Err(
-                ApiError::Configuration("QURAN_CLIENT_ID or QURAN_CLIENT_SECRET is missing".into())
-            );
+            return Err(ApiError::Configuration(
+                "QURAN_CLIENT_ID or QURAN_CLIENT_SECRET is missing".into(),
+            ));
         }
 
         Ok(config)

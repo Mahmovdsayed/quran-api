@@ -45,7 +45,14 @@ Configure these in Vercel Project Settings -> Environment Variables:
 - `QURAN_SEARCH_BASE_URL` (optional; derived from `QURAN_API_BASE_URL` origin)
 - `QURAN_REFLECT_BASE_URL` (optional; derived from `QURAN_API_BASE_URL` origin)
 - `QURAN_OAUTH_LEGACY_SCOPE` (optional; set `true` for legacy `scope=content` credentials)
-- `REDIS_URL` (optional; recommended for cross-instance L2 caching)
+- `REDIS_URL` (optional; omit to run L1-only mode)
+- `REDIS_CONNECT_TIMEOUT_MS` (optional; default `1500`)
+- `REDIS_OPERATION_TIMEOUT_MS` (optional; default `800`)
+- `REDIS_COOLDOWN_SECONDS` (optional; default `30`)
+- `OAUTH_TIMEOUT_SECONDS` (optional; default `8`)
+- `HTTP_TIMEOUT_SECONDS` (optional; default `12`)
+- `HTTP_CONNECT_TIMEOUT_SECONDS` (optional; default `4`)
+- `HTTP_TOTAL_BUDGET_SECONDS` (optional; default `25`)
 
 ## Deploy
 
@@ -57,6 +64,7 @@ vercel --prod
 
 ```bash
 curl "https://<your-deployment>.vercel.app/api/health"
+curl "https://<your-deployment>.vercel.app/api/ready"
 curl "https://<your-deployment>.vercel.app/api/quran/chapters?language=en"
 curl "https://<your-deployment>.vercel.app/api/quran/verses/by_chapter/1?per_page=1"
 curl "https://<your-deployment>.vercel.app/api/search?q=mercy"

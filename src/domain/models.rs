@@ -1,5 +1,5 @@
-use serde::{ Deserialize, Serialize };
-use serde_json::{ Map, Value };
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Chapter {

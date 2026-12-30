@@ -1,21 +1,21 @@
 use crate::{
     core::{
-        http_response::{ ApiResult, err_response },
-        request::{ QueryParams, filter_query, required, validate_language, validate_verse_key },
+        http_response::{ApiResult, err_response},
+        request::{QueryParams, filter_query, required, validate_language, validate_verse_key},
     },
     domain::scopes::OAuthScope,
     infrastructure::observability::new_request_id,
     providers::quran_foundation::adapter::CacheProfile,
-    routes::common::{ AppState, proxy_content },
+    routes::common::{AppState, proxy_content},
 };
-use axum::extract::{ Query, State };
+use axum::extract::{Query, State};
 use serde_json::Value;
 
 const ALLOWED: &[&str] = &["from", "to", "language"];
 
 pub async fn handler(
     State(state): State<AppState>,
-    Query(params): Query<QueryParams>
+    Query(params): Query<QueryParams>,
 ) -> ApiResult<Value> {
     let filtered = filter_query(&params, ALLOWED);
     let validation = required(&filtered, "from")
@@ -31,6 +31,7 @@ pub async fn handler(
         "answers/count",
         &filtered,
         OAuthScope::ContentAnswersRead,
-        CacheProfile::Default
-    ).await
+        CacheProfile::Default,
+    )
+    .await
 }

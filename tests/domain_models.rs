@@ -1,4 +1,4 @@
-use quran_api::{ Chapter, Verse };
+use quran_api::{Chapter, Verse};
 use serde_json::Map;
 
 #[test]

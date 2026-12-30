@@ -1,20 +1,16 @@
 use crate::{
     core::{
-        http_response::{ ApiResult, err_response },
+        http_response::{ApiResult, err_response},
         request::{
-            QueryParams,
-            filter_query,
-            validate_language,
-            validate_pagination,
-            validate_verse_key,
+            QueryParams, filter_query, validate_language, validate_pagination, validate_verse_key,
         },
     },
     domain::scopes::OAuthScope,
     infrastructure::observability::new_request_id,
     providers::quran_foundation::adapter::CacheProfile,
-    routes::common::{ AppState, proxy_content },
+    routes::common::{AppState, proxy_content},
 };
-use axum::extract::{ Path, Query, State };
+use axum::extract::{Path, Query, State};
 use serde_json::Value;
 
 const ALLOWED: &[&str] = &["language", "page", "limit"];
@@ -22,16 +18,13 @@ const ALLOWED: &[&str] = &["language", "page", "limit"];
 pub async fn handler(
     State(state): State<AppState>,
     Path(verse_key): Path<String>,
-    Query(params): Query<QueryParams>
+    Query(params): Query<QueryParams>,
 ) -> ApiResult<Value> {
     if let Err(error) = validate_verse_key(&verse_key) {
         return Err(err_response(error, new_request_id()));
     }
     let filtered = filter_query(&params, ALLOWED);
-    if
-        let Err(error) = validate_pagination(&filtered, 5).and_then(|_|
-            validate_language(&filtered)
-        )
+    if let Err(error) = validate_pagination(&filtered, 5).and_then(|_| validate_language(&filtered))
     {
         return Err(err_response(error, new_request_id()));
     }
@@ -41,6 +34,7 @@ pub async fn handler(
         &path,
         &filtered,
         OAuthScope::ContentHadithRead,
-        CacheProfile::Default
-    ).await
+        CacheProfile::Default,
+    )
+    .await
 }

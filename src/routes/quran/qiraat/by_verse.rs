@@ -1,14 +1,14 @@
 use crate::{
     core::{
-        http_response::{ ApiResult, err_response },
-        request::{ QueryParams, filter_query, validate_language, validate_verse_key },
+        http_response::{ApiResult, err_response},
+        request::{QueryParams, filter_query, validate_language, validate_verse_key},
     },
     domain::scopes::OAuthScope,
     infrastructure::observability::new_request_id,
     providers::quran_foundation::adapter::CacheProfile,
-    routes::common::{ AppState, proxy_content },
+    routes::common::{AppState, proxy_content},
 };
-use axum::extract::{ Path, Query, State };
+use axum::extract::{Path, Query, State};
 use serde_json::Value;
 
 const ALLOWED: &[&str] = &["language", "readers", "include_transmitters"];
@@ -16,7 +16,7 @@ const ALLOWED: &[&str] = &["language", "readers", "include_transmitters"];
 pub async fn handler(
     State(state): State<AppState>,
     Path(verse_key): Path<String>,
-    Query(params): Query<QueryParams>
+    Query(params): Query<QueryParams>,
 ) -> ApiResult<Value> {
     if let Err(error) = validate_verse_key(&verse_key) {
         return Err(err_response(error, new_request_id()));
@@ -26,5 +26,12 @@ pub async fn handler(
         return Err(err_response(error, new_request_id()));
     }
     let path = format!("qiraat/verses/{}", urlencoding::encode(&verse_key));
-    proxy_content(&state, &path, &filtered, OAuthScope::QiraatRead, CacheProfile::Default).await
+    proxy_content(
+        &state,
+        &path,
+        &filtered,
+        OAuthScope::QiraatRead,
+        CacheProfile::Default,
+    )
+    .await
 }

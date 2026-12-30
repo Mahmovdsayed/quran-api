@@ -3,19 +3,10 @@ use quran_api::{
     core::{
         error::ApiError,
         request::{
-            QueryParams,
-            build_query_string,
-            filter_query,
-            validate_chapter_number,
-            validate_hizb_number,
-            validate_juz_number,
-            validate_language,
-            validate_manzil_number,
-            validate_page_number,
-            validate_pagination,
-            validate_rub_el_hizb_number,
-            validate_ruku_number,
-            validate_verse_key,
+            QueryParams, build_query_string, filter_query, validate_chapter_number,
+            validate_hizb_number, validate_juz_number, validate_language, validate_manzil_number,
+            validate_page_number, validate_pagination, validate_rub_el_hizb_number,
+            validate_ruku_number, validate_verse_key,
         },
     },
     domain::scopes::OAuthScope,
@@ -91,26 +82,65 @@ fn validates_pagination_and_language() {
 
 #[test]
 fn maps_errors_to_http_statuses_and_codes() {
-    assert_eq!(ApiError::BadRequest("x".into()).status_code(), StatusCode::BAD_REQUEST);
-    assert_eq!(ApiError::NotFound("x".into()).status_code(), StatusCode::NOT_FOUND);
-    assert_eq!(ApiError::Unauthorized.status_code(), StatusCode::UNAUTHORIZED);
-    assert_eq!(ApiError::Forbidden("x".into()).status_code(), StatusCode::FORBIDDEN);
-    assert_eq!(ApiError::Forbidden("x".into()).public_code(), "INSUFFICIENT_SCOPE");
-    assert_eq!(ApiError::RateLimited.status_code(), StatusCode::TOO_MANY_REQUESTS);
-    assert_eq!(ApiError::Unavailable.status_code(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        ApiError::BadRequest("x".into()).status_code(),
+        StatusCode::BAD_REQUEST
+    );
+    assert_eq!(
+        ApiError::NotFound("x".into()).status_code(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        ApiError::Unauthorized.status_code(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        ApiError::Forbidden("x".into()).status_code(),
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        ApiError::Forbidden("x".into()).public_code(),
+        "INSUFFICIENT_SCOPE"
+    );
+    assert_eq!(
+        ApiError::RateLimited.status_code(),
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    assert_eq!(
+        ApiError::Unavailable.status_code(),
+        StatusCode::SERVICE_UNAVAILABLE
+    );
     assert_eq!(ApiError::Upstream.status_code(), StatusCode::BAD_GATEWAY);
-    assert_eq!(ApiError::UpstreamDecode.status_code(), StatusCode::BAD_GATEWAY);
+    assert_eq!(
+        ApiError::UpstreamDecode.status_code(),
+        StatusCode::BAD_GATEWAY
+    );
 }
 
 #[test]
 fn resolves_granular_and_legacy_oauth_scopes() {
-    assert_eq!(OAuthScope::ContentQuranRead.as_str(false), "content.quran.read");
-    assert_eq!(OAuthScope::ContentAudioRead.as_str(false), "content.audio.read");
-    assert_eq!(OAuthScope::ContentTranslationsRead.as_str(false), "content.translations.read");
-    assert_eq!(OAuthScope::ContentTafsirsRead.as_str(false), "content.tafsirs.read");
+    assert_eq!(
+        OAuthScope::ContentQuranRead.as_str(false),
+        "content.quran.read"
+    );
+    assert_eq!(
+        OAuthScope::ContentAudioRead.as_str(false),
+        "content.audio.read"
+    );
+    assert_eq!(
+        OAuthScope::ContentTranslationsRead.as_str(false),
+        "content.translations.read"
+    );
+    assert_eq!(
+        OAuthScope::ContentTafsirsRead.as_str(false),
+        "content.tafsirs.read"
+    );
     assert_eq!(OAuthScope::ContentQuranRead.as_str(true), "content");
     assert_eq!(OAuthScope::QiraatRead.as_str(true), "qiraat.read");
     assert_eq!(OAuthScope::QiraatRead.as_str(false), "qiraat.read");
-    assert_eq!(OAuthScope::QuranReflectRead.as_str(false), "quran_reflect.read");
+    assert_eq!(
+        OAuthScope::QuranReflectRead.as_str(false),
+        "quran_reflect.read"
+    );
     assert_eq!(OAuthScope::Search.as_str(false), "search");
 }

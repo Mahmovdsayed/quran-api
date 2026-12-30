@@ -19,8 +19,10 @@ Each endpoint family forwards only documented allowlisted query parameters (trim
 | --- | --- | --- | --- |
 | `GET /` | local | none | none |
 | `GET /api` | local | none | none |
-| `GET /health` | local | none | none |
-| `GET /api/health` | local | none | none |
+| `GET /health` | local (independent of Redis/OAuth) | none | none |
+| `GET /api/health` | local (independent of Redis/OAuth) | none | none |
+| `GET /ready` | local readiness (`cache_mode`, `dependencies.redis`) | none | none |
+| `GET /api/ready` | local readiness (`cache_mode`, `dependencies.redis`) | none | none |
 
 ## Chapters
 

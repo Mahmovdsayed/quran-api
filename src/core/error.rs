@@ -3,24 +3,26 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum ApiError {
-    #[error("Invalid request: {0}")] BadRequest(String),
-    #[error("Resource not found: {0}")] NotFound(String),
+    #[error("Invalid request: {0}")]
+    BadRequest(String),
+    #[error("Resource not found: {0}")]
+    NotFound(String),
     #[error("Unauthorized")]
     Unauthorized,
-    #[error("Forbidden: {0}")] Forbidden(String),
+    #[error("Forbidden: {0}")]
+    Forbidden(String),
     #[error("Rate limit exceeded")]
     RateLimited,
     #[error("Service temporarily unavailable")]
     Unavailable,
     #[error("Upstream provider failed")]
     Upstream,
-    #[error("Upstream provider rejected request with status {status}: {message}")] UpstreamStatus {
-        status: u16,
-        message: String,
-    },
+    #[error("Upstream provider rejected request with status {status}: {message}")]
+    UpstreamStatus { status: u16, message: String },
     #[error("Upstream returned an unexpected response")]
     UpstreamDecode,
-    #[error("Configuration error: {0}")] Configuration(String),
+    #[error("Configuration error: {0}")]
+    Configuration(String),
     #[error("Internal service error")]
     Internal,
 }
@@ -50,16 +52,15 @@ impl ApiError {
             Self::Forbidden(_) => "INSUFFICIENT_SCOPE",
             Self::RateLimited => "RATE_LIMITED",
             Self::Unavailable | Self::Configuration(_) => "SERVICE_UNAVAILABLE",
-            Self::UpstreamStatus { status, .. } =>
-                match *status {
-                    400 => "BAD_REQUEST",
-                    401 => "UNAUTHORIZED",
-                    403 => "INSUFFICIENT_SCOPE",
-                    404 => "NOT_FOUND",
-                    422 => "UNPROCESSABLE_ENTITY",
-                    429 => "RATE_LIMITED",
-                    _ => "UPSTREAM_ERROR",
-                }
+            Self::UpstreamStatus { status, .. } => match *status {
+                400 => "BAD_REQUEST",
+                401 => "UNAUTHORIZED",
+                403 => "INSUFFICIENT_SCOPE",
+                404 => "NOT_FOUND",
+                422 => "UNPROCESSABLE_ENTITY",
+                429 => "RATE_LIMITED",
+                _ => "UPSTREAM_ERROR",
+            },
             Self::Upstream => "UPSTREAM_ERROR",
             Self::UpstreamDecode => "UPSTREAM_INVALID_RESPONSE",
             Self::Internal => "INTERNAL_ERROR",

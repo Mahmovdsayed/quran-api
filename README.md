@@ -40,9 +40,10 @@ Runs from a single shared Rust codebase as both a local Axum HTTP server and a V
 - Strict input validation on division bounds, verse keys, pagination limits, language codes, identifiers, and timestamps before calling upstream.
 - Per-scope OAuth2 client-credentials token management with in-memory caching, concurrent lock safety, proactive refresh, and single automatic retry on `401`.
 - Separate data structures for chapter-recitation timing segments and ayah-recitation timing segments.
-- L1 bounded in-memory TTL cache plus optional L2 Redis cache and `SingleFlight` request coalescing.
-- Pooled `reqwest` HTTP client with bounded retries, exponential backoff with jitter, and `Retry-After` handling.
-- Redis-backed atomic Lua fixed-window rate limiter when `REDIS_URL` is configured.
+- L1 bounded in-memory TTL cache plus strictly optional, shared L2 Redis cache (`SharedRedis`) with runtime cooldown fallback and `SingleFlight` request coalescing.
+- Pooled `reqwest` HTTP client with bounded retries, exponential backoff with jitter, `Retry-After` handling, and a hard per-request execution budget.
+- Optional Redis-backed atomic Lua fixed-window rate limiter sharing the same connection manager as the cache (never blocks or hangs requests when Redis is unavailable).
+- Non-blocking `/api/health` (independent of Redis, OAuth, and external APIs) and `/api/ready` readiness reporting.
 - Structured JSON tracing with per-request UUID correlation IDs and zero credential or token logging.
 
 ## Architecture
@@ -113,14 +114,19 @@ Copy `.env.example` to `.env` for local development. Set the same variables in V
 | `QURAN_CLIENT_ID` | none | Yes | Quran Foundation OAuth2 client ID. |
 | `QURAN_CLIENT_SECRET` | none | Yes | Quran Foundation OAuth2 client secret. |
 | `QURAN_OAUTH_LEGACY_SCOPE` | `false` | No | Set to `true` for legacy credentials that require `scope=content`. |
-| `REDIS_URL` | none | No | Redis connection URL enabling L2 caching and distributed rate limiting. |
+| `REDIS_URL` | none | No | Optional Redis connection URL enabling shared L2 caching and distributed rate limiting. Omit for L1-only mode. |
+| `REDIS_CONNECT_TIMEOUT_MS` | `1500` | No | Max time in ms to wait for initial Redis connection before falling back to L1. |
+| `REDIS_OPERATION_TIMEOUT_MS` | `800` | No | Max time in ms per Redis read/write/delete/rate-limit operation. |
+| `REDIS_COOLDOWN_SECONDS` | `30` | No | Seconds to bypass Redis after a runtime failure before probing recovery. |
 | `CACHE_TTL_SECONDS` | `300` | No | Default cache TTL for verses and related content. |
 | `CACHE_METADATA_TTL_SECONDS` | `3600` | No | Cache TTL for chapters, scripts, resources, and reciter metadata. |
 | `CACHE_AUDIO_TTL_SECONDS` | `900` | No | Cache TTL for audio metadata, URLs, and timing lookups. |
 | `CACHE_SEARCH_TTL_SECONDS` | `60` | No | Cache TTL for search query results. |
 | `L1_CACHE_MAX_ENTRIES` | `2048` | No | Maximum number of cached items in the L1 in-memory cache. |
-| `HTTP_TIMEOUT_SECONDS` | `15` | No | Total upstream HTTP request timeout. |
-| `HTTP_CONNECT_TIMEOUT_SECONDS` | `5` | No | Upstream TCP/TLS connection timeout. |
+| `OAUTH_TIMEOUT_SECONDS` | `8` | No | Explicit timeout for OAuth2 token acquisition requests. |
+| `HTTP_TIMEOUT_SECONDS` | `12` | No | Per-attempt upstream HTTP request timeout. |
+| `HTTP_CONNECT_TIMEOUT_SECONDS` | `4` | No | Upstream TCP/TLS connection timeout. |
+| `HTTP_TOTAL_BUDGET_SECONDS` | `25` | No | Hard total execution budget across retries and backoff for a single upstream call. |
 | `HTTP_MAX_RETRIES` | `2` | No | Bounded retry count for `429`, `5xx`, and connect/timeout failures. |
 | `RATE_LIMIT_MAX_REQUESTS` | `120` | No | Maximum requests per window when Redis is configured. |
 | `RATE_LIMIT_WINDOW_SECONDS` | `60` | No | Rate-limit window length in seconds. |
@@ -210,8 +216,10 @@ All routes use `GET`.
 | --- | --- | --- | --- |
 | `/` | API metadata and route index | none | none |
 | `/api` | API metadata and route index | none | none |
-| `/health` | Service health check | none | none |
-| `/api/health` | Service health check | none | none |
+| `/health` | Service health check (independent of Redis, OAuth, and external APIs) | none | none |
+| `/api/health` | Service health check (independent of Redis, OAuth, and external APIs) | none | none |
+| `/ready` | Readiness status including `cache_mode` and Redis dependency state | none | none |
+| `/api/ready` | Readiness status including `cache_mode` and Redis dependency state | none | none |
 
 ### Chapters
 

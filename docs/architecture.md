@@ -73,8 +73,9 @@ sequenceDiagram
 
 - `memory_cache.rs`: Bounded L1 in-memory TTL cache using `RwLock<HashMap<...>>`. Evicts expired entries first, then the oldest entry when at capacity.
 - `singleflight.rs`: Per-key coalescing using `Arc<Notify>` and a `Drop` guard (`FlightGuard`) so cancelled or panicking leaders never leave followers hanging.
-- `cache.rs`: `RedisCache` (L2 JSON cache using `redis::aio::ConnectionManager`) and `TieredCache` (L1 + L2 + `SingleFlight`).
-- `rate_limit.rs`: Atomic fixed-window Redis rate limiter backed by a Lua `INCR`/`EXPIRE` script.
+- `cache.rs`: `RedisCache` (L2 JSON cache backed by `SharedRedis`) and `TieredCache` (L1 + L2 + `SingleFlight`).
+- `redis_client.rs`: Single shared, strictly optional `SharedRedis` connection manager with startup/operation timeouts and cooldown circuit breaker for L1 fallback and recovery.
+- `rate_limit.rs`: Atomic fixed-window Redis rate limiter backed by a Lua `INCR`/`EXPIRE` script sharing `SharedRedis` (never hangs when Redis is unavailable).
 - `observability.rs`: Initializes structured JSON tracing (`tracing_subscriber`) and generates UUID v4 request IDs.
 
 ### `src/providers/`

@@ -8,6 +8,7 @@ Every documented Quran Foundation Content API v4 and Search API v1 endpoint mapp
 | --- | --- | --- | --- | --- |
 | `/` , `/api` | GET | local | none | `src/routes/index.rs` |
 | `/health` , `/api/health` | GET | local | none | `src/routes/health.rs` (and `api/health.rs` on Vercel) |
+| `/ready` , `/api/ready` | GET | local | none | `src/routes/ready.rs` |
 
 ## A. Quran Chapters
 

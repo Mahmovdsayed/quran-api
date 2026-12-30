@@ -1,21 +1,25 @@
 use axum::{
-    Json,
-    Router,
+    Json, Router,
     body::Body,
     extract::State,
-    http::{ Request, StatusCode },
-    routing::{ get, post },
+    http::{Request, StatusCode},
+    routing::{get, post},
 };
 use http_body_util::BodyExt;
 use quran_api::{
-    AppState,
-    build_router,
+    AppState, build_router,
     core::config::Config,
-    infrastructure::{ cache::TieredCache, memory_cache::MemoryCache },
+    infrastructure::{cache::TieredCache, memory_cache::MemoryCache},
     providers::quran_foundation::adapter::QuranFoundationProvider,
 };
-use serde_json::{ Value, json };
-use std::{ sync::{ Arc, atomic::{ AtomicUsize, Ordering } }, time::Duration };
+use serde_json::{Value, json};
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 use tokio::net::TcpListener;
 use tower::ServiceExt;
 
@@ -36,7 +40,7 @@ async fn mock_oauth(State(state): State<MockState>) -> Json<Value> {
 
 async fn mock_chapters(
     State(state): State<MockState>,
-    req: Request<Body>
+    req: Request<Body>,
 ) -> (StatusCode, Json<Value>) {
     let count = state.content_calls.fetch_add(1, Ordering::SeqCst);
     if state.reject_first_token.load(Ordering::SeqCst) > 0 && count == 0 {
@@ -46,13 +50,15 @@ async fn mock_chapters(
             .and_then(|v| v.to_str().ok())
             .unwrap_or("");
         if auth == "mock-token-1" {
-            return (StatusCode::UNAUTHORIZED, Json(json!({ "message": "token expired" })));
+            return (
+                StatusCode::UNAUTHORIZED,
+                Json(json!({ "message": "token expired" })),
+            );
         }
     }
     (
         StatusCode::OK,
-        Json(
-            json!({
+        Json(json!({
             "chapters": [{
                 "id": 1,
                 "name_simple": "Al-Fatihah",
@@ -60,26 +66,21 @@ async fn mock_chapters(
                 "verses_count": 7,
                 "translated_name": { "language_name": "english", "name": "The Opener" }
             }]
-        })
-        ),
+        })),
     )
 }
 
 async fn mock_verses_by_chapter() -> Json<Value> {
-    Json(
-        json!({
+    Json(json!({
         "verses": [{ "id": 1, "verse_key": "1:1", "verse_number": 1, "text_uthmani": "بِسْمِ اللَّهِ" }],
         "pagination": { "per_page": 1, "current_page": 1, "next_page": 2, "total_pages": 7, "total_records": 7 }
-    })
-    )
+    }))
 }
 
 async fn mock_translations() -> Json<Value> {
-    Json(
-        json!({
+    Json(json!({
         "translations": [{ "resource_id": 131, "text": "In the name of Allah" }]
-    })
-    )
+    }))
 }
 
 async fn mock_tafsirs() -> Json<Value> {
@@ -89,32 +90,31 @@ async fn mock_tafsirs() -> Json<Value> {
 }
 
 async fn mock_audio_chapter() -> Json<Value> {
-    Json(
-        json!({
+    Json(json!({
         "audio_file": {
             "id": 1,
             "chapter_id": 1,
             "audio_url": "https://download.quranicaudio.com/qdc/mishari_al_afasy/murattal/1.mp3",
             "timestamps": [{ "verse_key": "1:1", "timestamp_from": 0, "timestamp_to": 5000 }]
         }
-    })
-    )
+    }))
 }
 
 async fn mock_qiraat_forbidden() -> (StatusCode, Json<Value>) {
-    (StatusCode::FORBIDDEN, Json(json!({ "message": "insufficient scope for qiraat" })))
+    (
+        StatusCode::FORBIDDEN,
+        Json(json!({ "message": "insufficient scope for qiraat" })),
+    )
 }
 
 async fn mock_search() -> Json<Value> {
-    Json(
-        json!({
+    Json(json!({
         "search": {
             "query": "mercy",
             "total_results": 1,
             "results": [{ "verse_key": "1:1" }]
         }
-    })
-    )
+    }))
 }
 
 async fn spawn_mock_upstream(reject_first_token: bool) -> (String, MockState) {
@@ -127,10 +127,19 @@ async fn spawn_mock_upstream(reject_first_token: bool) -> (String, MockState) {
     let app = Router::new()
         .route("/oauth2/token", post(mock_oauth))
         .route("/content/api/v4/chapters", get(mock_chapters))
-        .route("/content/api/v4/verses/by_chapter/{id}", get(mock_verses_by_chapter))
-        .route("/content/api/v4/quran/translations/{id}", get(mock_translations))
+        .route(
+            "/content/api/v4/verses/by_chapter/{id}",
+            get(mock_verses_by_chapter),
+        )
+        .route(
+            "/content/api/v4/quran/translations/{id}",
+            get(mock_translations),
+        )
         .route("/content/api/v4/quran/tafsirs/{id}", get(mock_tafsirs))
-        .route("/content/api/v4/chapter_recitations/{reciter}/{chapter}", get(mock_audio_chapter))
+        .route(
+            "/content/api/v4/chapter_recitations/{reciter}/{chapter}",
+            get(mock_audio_chapter),
+        )
         .route("/content/api/v4/qiraat/readers", get(mock_qiraat_forbidden))
         .route("/search/api/v1/search", get(mock_search))
         .with_state(state.clone());
@@ -154,6 +163,9 @@ fn test_config(base: &str) -> Config {
         quran_client_secret: "test-secret".into(),
         quran_oauth_legacy_scope: false,
         redis_url: None,
+        redis_connect_timeout_ms: 500,
+        redis_operation_timeout_ms: 300,
+        redis_cooldown_seconds: 10,
         rate_limit_max_requests: 120,
         rate_limit_window_seconds: 60,
         cache_ttl_seconds: 60,
@@ -161,8 +173,10 @@ fn test_config(base: &str) -> Config {
         cache_audio_ttl_seconds: 60,
         cache_search_ttl_seconds: 60,
         l1_cache_max_entries: 128,
+        oauth_timeout_seconds: 2,
         http_timeout_seconds: 5,
         http_connect_timeout_seconds: 2,
+        http_total_budget_seconds: 6,
         http_max_retries: 1,
         port: 0,
     }
@@ -176,7 +190,9 @@ async fn body_json(resp: axum::response::Response) -> Value {
 #[tokio::test]
 async fn memory_cache_and_expiry_work() {
     let cache = MemoryCache::new(64);
-    cache.set("k1".into(), "v1".into(), Duration::from_millis(80)).await;
+    cache
+        .set("k1".into(), "v1".into(), Duration::from_millis(80))
+        .await;
     assert_eq!(cache.get("k1").await.as_deref(), Some("v1"));
     tokio::time::sleep(Duration::from_millis(120)).await;
     assert!(cache.get("k1").await.is_none());
@@ -185,11 +201,11 @@ async fn memory_cache_and_expiry_work() {
 #[tokio::test]
 async fn tiered_cache_does_not_cache_errors() {
     let cache = TieredCache::new(64, None);
-    let err: Result<Value, quran_api::ApiError> = cache.get_or_load(
-        "err-key",
-        Duration::from_secs(60),
-        || async { Err(quran_api::ApiError::Upstream) }
-    ).await;
+    let err: Result<Value, quran_api::ApiError> = cache
+        .get_or_load("err-key", Duration::from_secs(60), || async {
+            Err(quran_api::ApiError::Upstream)
+        })
+        .await;
     assert!(err.is_err());
     assert!(cache.get_raw("err-key").await.is_none());
 }
@@ -202,7 +218,12 @@ async fn routes_proxy_cache_and_refresh_on_401() {
 
     let res = app
         .clone()
-        .oneshot(Request::get("/api/quran/chapters?language=en").body(Body::empty()).unwrap()).await
+        .oneshot(
+            Request::get("/api/quran/chapters?language=en")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
         .unwrap();
     assert_eq!(res.status(), StatusCode::OK);
     let json = body_json(res).await;
@@ -212,7 +233,12 @@ async fn routes_proxy_cache_and_refresh_on_401() {
 
     let res_cached = app
         .clone()
-        .oneshot(Request::get("/api/quran/chapters?language=en").body(Body::empty()).unwrap()).await
+        .oneshot(
+            Request::get("/api/quran/chapters?language=en")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
         .unwrap();
     assert_eq!(res_cached.status(), StatusCode::OK);
     assert_eq!(mock_state.content_calls.load(Ordering::SeqCst), 2);
@@ -222,8 +248,9 @@ async fn routes_proxy_cache_and_refresh_on_401() {
         .oneshot(
             Request::get("/api/quran/verses/by_chapter/1?page=1&per_page=1")
                 .body(Body::empty())
-                .unwrap()
-        ).await
+                .unwrap(),
+        )
+        .await
         .unwrap();
     assert_eq!(res_verses.status(), StatusCode::OK);
     let vj = body_json(res_verses).await;
@@ -234,16 +261,20 @@ async fn routes_proxy_cache_and_refresh_on_401() {
         .oneshot(
             Request::get("/api/quran/translations/131?chapter_number=1")
                 .body(Body::empty())
-                .unwrap()
-        ).await
+                .unwrap(),
+        )
+        .await
         .unwrap();
     assert_eq!(res_tr.status(), StatusCode::OK);
 
     let res_taf = app
         .clone()
         .oneshot(
-            Request::get("/api/quran/tafsirs/169?chapter_number=1").body(Body::empty()).unwrap()
-        ).await
+            Request::get("/api/quran/tafsirs/169?chapter_number=1")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
         .unwrap();
     assert_eq!(res_taf.status(), StatusCode::OK);
 
@@ -252,8 +283,9 @@ async fn routes_proxy_cache_and_refresh_on_401() {
         .oneshot(
             Request::get("/api/audio/chapter_recitations/7/1?segments=true")
                 .body(Body::empty())
-                .unwrap()
-        ).await
+                .unwrap(),
+        )
+        .await
         .unwrap();
     assert_eq!(res_audio.status(), StatusCode::OK);
     let aj = body_json(res_audio).await;
@@ -264,7 +296,12 @@ async fn routes_proxy_cache_and_refresh_on_401() {
 
     let res_qiraat = app
         .clone()
-        .oneshot(Request::get("/api/quran/qiraat/readers").body(Body::empty()).unwrap()).await
+        .oneshot(
+            Request::get("/api/quran/qiraat/readers")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
         .unwrap();
     assert_eq!(res_qiraat.status(), StatusCode::FORBIDDEN);
     let qj = body_json(res_qiraat).await;
@@ -272,7 +309,12 @@ async fn routes_proxy_cache_and_refresh_on_401() {
 
     let res_search = app
         .clone()
-        .oneshot(Request::get("/api/search?q=mercy").body(Body::empty()).unwrap()).await
+        .oneshot(
+            Request::get("/api/search?q=mercy")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
         .unwrap();
     assert_eq!(res_search.status(), StatusCode::OK);
     let sj = body_json(res_search).await;
@@ -280,12 +322,18 @@ async fn routes_proxy_cache_and_refresh_on_401() {
 
     let res_bad = app
         .clone()
-        .oneshot(Request::get("/api/quran/chapters/999").body(Body::empty()).unwrap()).await
+        .oneshot(
+            Request::get("/api/quran/chapters/999")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
         .unwrap();
     assert_eq!(res_bad.status(), StatusCode::BAD_REQUEST);
 
     let res_bad_search = app
-        .oneshot(Request::get("/api/search").body(Body::empty()).unwrap()).await
+        .oneshot(Request::get("/api/search").body(Body::empty()).unwrap())
+        .await
         .unwrap();
     assert_eq!(res_bad_search.status(), StatusCode::BAD_REQUEST);
 }
