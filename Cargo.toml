@@ -8,12 +8,12 @@ edition = "2024"
 path = "src/lib.rs"
 
 [[bin]]
-name = "health"
-path = "api/health.rs"
+name = "main"
+path = "api/index.rs"
 
 [[bin]]
-name = "index"
-path = "api/index.rs"
+name = "health"
+path = "api/health.rs"
 
 [dependencies]
 async-trait = "0.1"
