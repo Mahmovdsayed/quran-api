@@ -458,6 +458,20 @@ vercel --prod
 
 `vercel.json` routes `/health` and `/api/health` to `api/health.rs` and rewrites `/`, `/api`, and `/api/*` to `api/index.rs`.
 
+## Developer Documentation
+
+Full developer documentation is available in [`docs/`](./docs/index.md):
+
+- [Getting Started](./docs/getting-started.md)
+- [Architecture](./docs/architecture.md)
+- [Authentication and Scopes](./docs/authentication-and-scopes.md)
+- [Caching and Resilience](./docs/caching-and-resilience.md)
+- [Error Handling](./docs/error-handling.md)
+- [API Reference](./docs/api-reference.md)
+- [Audio Guide](./docs/audio-guide.md)
+- [Vercel Deployment](./docs/deployment-vercel.md)
+- [Extending quran-api](./docs/extending.md)
+
 ## API Coverage Matrix
 
 See [API_COVERAGE.md](./API_COVERAGE.md) for the exact mapping between every documented upstream endpoint, its local route, required OAuth2 scope, and dedicated handler file.
