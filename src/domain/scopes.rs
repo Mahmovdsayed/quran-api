@@ -24,7 +24,7 @@ impl OAuthScope {
                 | Self::ContentAnswersRead
                 | Self::ContentMetadataRead => "content",
                 Self::QiraatRead => "qiraat.read",
-                Self::QuranReflectRead => "quran_reflect.read",
+                Self::QuranReflectRead => "post.read",
                 Self::Search => "search",
             }
         } else {
@@ -37,7 +37,7 @@ impl OAuthScope {
                 Self::ContentAnswersRead => "content.answers.read",
                 Self::ContentMetadataRead => "content.metadata.read",
                 Self::QiraatRead => "qiraat.read",
-                Self::QuranReflectRead => "quran_reflect.read",
+                Self::QuranReflectRead => "post.read",
                 Self::Search => "search",
             }
         }

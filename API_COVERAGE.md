@@ -69,6 +69,7 @@ Every documented Quran Foundation Content API v4 and Search API v1 endpoint mapp
 | `/api/quran/resources/recitation_styles` | GET | `/resources/recitation_styles` | `content.audio.read` | `src/routes/quran/resources/recitation_styles.rs` |
 | `/api/quran/resources/chapter_reciters` | GET | `/resources/chapter_reciters` | `content.audio.read` | `src/routes/quran/resources/chapter_reciters.rs` |
 | `/api/quran/resources/languages` | GET | `/resources/languages` | `content.metadata.read` | `src/routes/quran/resources/languages.rs` |
+| `/api/quran/resources/mushafs` | GET | `/resources/mushafs` | `content.metadata.read` | `src/routes/quran/resources/mushafs.rs` |
 | `/api/quran/resources/chapter_infos` | GET | `/resources/chapter_infos` | `content.metadata.read` | `src/routes/quran/resources/chapter_infos.rs` |
 | `/api/quran/resources/verse_media` | GET | `/resources/verse_media` | `content.metadata.read` | `src/routes/quran/resources/verse_media.rs` |
 
@@ -116,8 +117,8 @@ Every documented Quran Foundation Content API v4 and Search API v1 endpoint mapp
 | `/api/quran/qiraat/verses/{verse_key}` | GET | `/qiraat/verses/{verse_key}` | `qiraat.read` (production only) | `src/routes/quran/qiraat/by_verse.rs` |
 | `/api/quran/qiraat/chapters/{chapter_number}` | GET | `/qiraat/chapters/{chapter_number}` | `qiraat.read` (production only) | `src/routes/quran/qiraat/by_chapter.rs` |
 | `/api/quran/qiraat/junctures/{juncture_id}` | GET | `/qiraat/junctures/{juncture_id}` | `qiraat.read` (production only) | `src/routes/quran/qiraat/juncture.rs` |
-| `/api/quran/quran_reflect/posts` | GET | Quran Reflect `/posts` | `quran_reflect.read` | `src/routes/quran/quran_reflect/posts.rs` |
-| `/api/quran/quran_reflect/posts/{post_id}` | GET | Quran Reflect `/posts/{post_id}` | `quran_reflect.read` | `src/routes/quran/quran_reflect/post_by_id.rs` |
+| `/api/quran/quran_reflect/posts` | GET | Quran Reflect `/posts/feed` | `post.read` | `src/routes/quran/quran_reflect/posts.rs` |
+| `/api/quran/quran_reflect/posts/{post_id}` | GET | Quran Reflect `/posts/{post_id}` | `post.read` | `src/routes/quran/quran_reflect/post_by_id.rs` |
 
 ## H. Search API
 

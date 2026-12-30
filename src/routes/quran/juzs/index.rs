@@ -5,7 +5,7 @@ use crate::{
     },
     domain::scopes::OAuthScope,
     providers::quran_foundation::adapter::CacheProfile,
-    routes::common::{AppState, proxy_content},
+    routes::common::{AppState, proxy_content_collection},
 };
 use axum::extract::{Query, State};
 use serde_json::Value;
@@ -17,12 +17,13 @@ pub async fn handler(
     Query(params): Query<QueryParams>,
 ) -> ApiResult<Value> {
     let filtered = filter_query(&params, ALLOWED);
-    proxy_content(
+    proxy_content_collection(
         &state,
         "juzs",
         &filtered,
         OAuthScope::ContentQuranRead,
         CacheProfile::Metadata,
+        "juzs",
     )
     .await
 }

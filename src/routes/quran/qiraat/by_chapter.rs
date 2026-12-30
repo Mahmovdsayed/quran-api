@@ -14,7 +14,14 @@ use crate::{
 use axum::extract::{Path, Query, State};
 use serde_json::Value;
 
-const ALLOWED: &[&str] = &["language", "page", "per_page", "readers"];
+const ALLOWED: &[&str] = &[
+    "language",
+    "page",
+    "per_page",
+    "readers",
+    "include",
+    "text_field",
+];
 
 pub async fn handler(
     State(state): State<AppState>,
@@ -26,7 +33,7 @@ pub async fn handler(
     }
     let filtered = filter_query(&params, ALLOWED);
     if let Err(error) =
-        validate_pagination(&filtered, 50).and_then(|_| validate_language(&filtered))
+        validate_pagination(&filtered, 100).and_then(|_| validate_language(&filtered))
     {
         return Err(err_response(error, new_request_id()));
     }

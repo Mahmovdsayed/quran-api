@@ -6,10 +6,12 @@ use crate::{
     domain::scopes::OAuthScope,
     infrastructure::observability::new_request_id,
     providers::quran_foundation::adapter::CacheProfile,
-    routes::common::{AppState, LANGUAGE_QUERY_PARAMS, proxy_content},
+    routes::common::{AppState, proxy_content},
 };
 use axum::extract::{Path, Query, State};
 use serde_json::Value;
+
+const ALLOWED: &[&str] = &["language", "include", "text_field"];
 
 pub async fn handler(
     State(state): State<AppState>,
@@ -19,7 +21,7 @@ pub async fn handler(
     if let Err(error) = validate_positive("juncture_id", juncture_id) {
         return Err(err_response(error, new_request_id()));
     }
-    let filtered = filter_query(&params, LANGUAGE_QUERY_PARAMS);
+    let filtered = filter_query(&params, ALLOWED);
     if let Err(error) = validate_language(&filtered) {
         return Err(err_response(error, new_request_id()));
     }

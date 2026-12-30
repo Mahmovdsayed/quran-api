@@ -138,9 +138,6 @@ fn resolves_granular_and_legacy_oauth_scopes() {
     assert_eq!(OAuthScope::ContentQuranRead.as_str(true), "content");
     assert_eq!(OAuthScope::QiraatRead.as_str(true), "qiraat.read");
     assert_eq!(OAuthScope::QiraatRead.as_str(false), "qiraat.read");
-    assert_eq!(
-        OAuthScope::QuranReflectRead.as_str(false),
-        "quran_reflect.read"
-    );
+    assert_eq!(OAuthScope::QuranReflectRead.as_str(false), "post.read");
     assert_eq!(OAuthScope::Search.as_str(false), "search");
 }

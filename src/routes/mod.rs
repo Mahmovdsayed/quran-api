@@ -156,6 +156,10 @@ pub fn build_router(state: AppState) -> Router {
             get(quran::resources::languages::handler),
         )
         .route(
+            "/api/quran/resources/mushafs",
+            get(quran::resources::mushafs::handler),
+        )
+        .route(
             "/api/quran/resources/chapter_infos",
             get(quran::resources::chapter_infos::handler),
         )

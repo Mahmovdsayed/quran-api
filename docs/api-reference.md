@@ -6,9 +6,9 @@ All endpoints accept `GET` and return the standard `{ "data": ..., "request_id":
 
 Each endpoint family forwards only documented allowlisted query parameters (trimmed and sorted canonically for caching):
 
-- **Verse parameters**: `language`, `words`, `translations`, `audio`, `tafsirs`, `word_fields`, `translation_fields`, `fields`, `page`, `per_page`, `mushaf`, `filter_page_words`, `filter_juz_words`, `filter_hizb_words`, `from`, `to`
-- **Script parameters**: `chapter_number`, `juz_number`, `page_number`, `hizb_number`, `rub_el_hizb_number`, `ruku_number`, `manzil_number`, `verse_key`, `fields`
-- **Translation parameters**: script parameters + `foot_notes`
+- **Verse parameters**: `language`, `words`, `translations`, `audio`, `tafsirs`, `word_fields`, `translation_fields`, `tafsir_fields`, `fields`, `page`, `per_page`, `mushaf`, `filter_page_words`, `filter_juz_words`, `filter_hizb_words`, `from`, `to`
+- **Script parameters**: `chapter_number`, `juz_number`, `page_number`, `hizb_number`, `rub_el_hizb_number`, `ruku_number`, `manzil_number`, `verse_key`, `fields`, `mushaf`
+- **Translation parameters**: script parameters + `foot_notes`, `page`, `per_page`
 - **Tafsir parameters**: script parameters + `mushaf`, `words`, `page`, `per_page`
 - **Ayah-recitation parameters**: script parameters + `page`, `per_page`
 - **Search parameters**: `q`, `query` (aliased to `q`), `size`, `per_page`, `page`, `language`, `translations`, `filter_chapter`, `filter_juz`, `filter_page`, `filter_hizb`, `mode`
@@ -108,6 +108,7 @@ curl "http://localhost:3000/api/quran/tafsirs/169?chapter_number=1"
 | `GET /api/quran/resources/recitation_styles` | `/resources/recitation_styles` | none | `content.audio.read` |
 | `GET /api/quran/resources/chapter_reciters` | `/resources/chapter_reciters` | `language` | `content.audio.read` |
 | `GET /api/quran/resources/languages` | `/resources/languages` | `language` | `content.metadata.read` |
+| `GET /api/quran/resources/mushafs` | `/resources/mushafs` | `language` | `content.metadata.read` |
 | `GET /api/quran/resources/chapter_infos` | `/resources/chapter_infos` | `language` | `content.metadata.read` |
 | `GET /api/quran/resources/verse_media` | `/resources/verse_media` | none | `content.metadata.read` |
 
@@ -143,7 +144,7 @@ All routes below use `content.audio.read`. See [Audio Guide](./audio-guide.md) f
 
 | Route | Upstream | Query | Scope |
 | --- | --- | --- | --- |
-| `GET /api/audio/quranic_audio/qaris` | `/audio/qaris` | `section_id`, `home`, `language` | `content.audio.read` |
+| `GET /api/audio/quranic_audio/qaris` | `/audio/qaris` | `section_id`, `home`, `language`, `page`, `per_page` | `content.audio.read` |
 | `GET /api/audio/quranic_audio/qaris/{id}` | `/audio/qaris/{id}` | none | `content.audio.read` |
 | `GET /api/audio/quranic_audio/qaris/{id}/audio_files` | `/audio/qaris/{id}/audio_files` | none | `content.audio.read` |
 | `GET /api/audio/quranic_audio/qaris/{id}/related` | `/audio/qaris/{id}/related` | none | `content.audio.read` |
@@ -170,17 +171,17 @@ Production only upstream.
 
 | Route | Upstream | Query | Scope |
 | --- | --- | --- | --- |
-| `GET /api/quran/qiraat/readers` | `/qiraat/readers` | `language` | `qiraat.read` |
-| `GET /api/quran/qiraat/verses/{verse_key}` | `/qiraat/verses/{verse_key}` | `language`, `readers`, `include_transmitters` | `qiraat.read` |
-| `GET /api/quran/qiraat/chapters/{chapter_number}` | `/qiraat/chapters/{chapter_number}` | `language`, `page`, `per_page`, `readers` | `qiraat.read` |
-| `GET /api/quran/qiraat/junctures/{juncture_id}` | `/qiraat/junctures/{juncture_id}` | `language` | `qiraat.read` |
+| `GET /api/quran/qiraat/readers` | `/qiraat/readers` | `language`, `include`, `page`, `per_page` | `qiraat.read` |
+| `GET /api/quran/qiraat/verses/{verse_key}` | `/qiraat/verses/{verse_key}` | `language`, `readers`, `include`, `include_transmitters`, `text_field` | `qiraat.read` |
+| `GET /api/quran/qiraat/chapters/{chapter_number}` | `/qiraat/chapters/{chapter_number}` | `language`, `page`, `per_page` (`1..=100`), `readers`, `include`, `text_field` | `qiraat.read` |
+| `GET /api/quran/qiraat/junctures/{juncture_id}` | `/qiraat/junctures/{juncture_id}` | `language`, `include`, `text_field` | `qiraat.read` |
 
 ## Quran Reflect
 
 | Route | Upstream | Query | Scope |
 | --- | --- | --- | --- |
-| `GET /api/quran/quran_reflect/posts` | Quran Reflect `/posts` | `page`, `per_page`, `limit`, `language`, `languages`, `filter[postTypeIds]`, `filter[verseKeys]`, `filter[chapterIds]`, `filter[tags]`, `include`, `sort` | `quran_reflect.read` |
-| `GET /api/quran/quran_reflect/posts/{post_id}` | Quran Reflect `/posts/{post_id}` | `include`, `language` | `quran_reflect.read` |
+| `GET /api/quran/quran_reflect/posts` | Quran Reflect `/posts/feed` | `page`, `per_page`, `limit`, `tab`, `language`, `languages`, `filter[...]` (e.g. `filter[postTypeIds]`, `filter[strictLanguages]`, `filter[references][0][...]`), `include`, `sort` | `post.read` |
+| `GET /api/quran/quran_reflect/posts/{post_id}` | Quran Reflect `/posts/{post_id}` | `include`, `language` | `post.read` |
 
 ## Search
 

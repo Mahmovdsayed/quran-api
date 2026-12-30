@@ -11,7 +11,13 @@ use crate::{
 use axum::extract::{Path, Query, State};
 use serde_json::Value;
 
-const ALLOWED: &[&str] = &["language", "readers", "include_transmitters"];
+const ALLOWED: &[&str] = &[
+    "language",
+    "readers",
+    "include",
+    "include_transmitters",
+    "text_field",
+];
 
 pub async fn handler(
     State(state): State<AppState>,

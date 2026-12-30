@@ -33,6 +33,24 @@ pub fn filter_query(params: &QueryParams, allowed: &[&str]) -> QueryParams {
         .collect()
 }
 
+pub fn filter_query_with_prefixes(
+    params: &QueryParams,
+    allowed: &[&str],
+    allowed_prefixes: &[&str],
+) -> QueryParams {
+    params
+        .iter()
+        .filter(|(key, value)| {
+            !value.trim().is_empty()
+                && (allowed.contains(&key.as_str())
+                    || allowed_prefixes
+                        .iter()
+                        .any(|prefix| key.starts_with(prefix)))
+        })
+        .map(|(key, value)| (key.clone(), value.trim().to_owned()))
+        .collect()
+}
+
 pub fn required<'a>(query: &'a QueryParams, key: &str) -> Result<&'a str, ApiError> {
     query
         .get(key)
@@ -131,7 +149,13 @@ pub fn validate_pagination(params: &QueryParams, max_per_page: u32) -> Result<()
         let value = limit.parse::<u32>().map_err(|_| {
             ApiError::BadRequest("Query parameter 'limit' must be a positive integer".into())
         })?;
-        validate_positive("limit", value)?;
+        validate_range("limit", value, 1, max_per_page)?;
+    }
+    if let Some(size) = params.get("size") {
+        let value = size.parse::<u32>().map_err(|_| {
+            ApiError::BadRequest("Query parameter 'size' must be a positive integer".into())
+        })?;
+        validate_range("size", value, 1, max_per_page)?;
     }
     Ok(())
 }

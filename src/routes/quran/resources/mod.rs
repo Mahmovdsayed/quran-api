@@ -1,6 +1,7 @@
 pub mod chapter_infos;
 pub mod chapter_reciters;
 pub mod languages;
+pub mod mushafs;
 pub mod recitation_info;
 pub mod recitation_styles;
 pub mod recitations;

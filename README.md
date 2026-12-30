@@ -154,7 +154,7 @@ Clients of `quran-api` never send Quran Foundation credentials. The server handl
 | `content.answers.read` | `content` | Answers by ayah, answer thread by ID, answer counts |
 | `content.metadata.read` | `content` | Languages, chapter infos, verse media |
 | `qiraat.read` | `qiraat.read` | Qira'at readers, verses, chapters, junctures (production only) |
-| `quran_reflect.read` | `quran_reflect.read` | Quran Reflect posts and post details |
+| `post.read` | `post.read` | Quran Reflect posts feed and post details |
 | `search` | `search` | Search API v1 |
 
 ## Caching and Resilience
@@ -233,7 +233,7 @@ Path constraints: `id` in `1..=114`.
 
 ### Verses
 
-Shared verse query parameters: `language`, `words`, `translations`, `audio`, `tafsirs`, `word_fields`, `translation_fields`, `fields`, `page`, `per_page` (`1..=50`), `mushaf`, `filter_page_words`, `filter_juz_words`, `filter_hizb_words`, `from`, `to`.
+Shared verse query parameters: `language`, `words`, `translations`, `audio`, `tafsirs`, `word_fields`, `translation_fields`, `tafsir_fields`, `fields`, `page`, `per_page` (`1..=50`), `mushaf`, `filter_page_words`, `filter_juz_words`, `filter_hizb_words`, `from`, `to`.
 
 | Route | Upstream | Validation | Scope |
 | --- | --- | --- | --- |
@@ -251,7 +251,7 @@ Shared verse query parameters: `language`, `words`, `translations`, `audio`, `ta
 
 ### Quran Text and Scripts
 
-Shared script query parameters: `chapter_number`, `juz_number`, `page_number`, `hizb_number`, `rub_el_hizb_number`, `ruku_number`, `manzil_number`, `verse_key`, `fields`.
+Shared script query parameters: `chapter_number`, `juz_number`, `page_number`, `hizb_number`, `rub_el_hizb_number`, `ruku_number`, `manzil_number`, `verse_key`, `fields`, `mushaf`.
 
 | Route | Upstream | Scope |
 | --- | --- | --- |
@@ -271,7 +271,7 @@ Shared script query parameters: `chapter_number`, `juz_number`, `page_number`, `
 | Route | Upstream | Query Parameters | Scope |
 | --- | --- | --- | --- |
 | `/api/quran/juzs` | `/juzs` | `mushaf`, `mushaf_id` | `content.quran.read` |
-| `/api/quran/translations/{translation_id}` | `/quran/translations/{translation_id}` | `chapter_number`, `juz_number`, `page_number`, `hizb_number`, `rub_el_hizb_number`, `ruku_number`, `manzil_number`, `verse_key`, `fields`, `foot_notes` | `content.translations.read` |
+| `/api/quran/translations/{translation_id}` | `/quran/translations/{translation_id}` | `chapter_number`, `juz_number`, `page_number`, `hizb_number`, `rub_el_hizb_number`, `ruku_number`, `manzil_number`, `verse_key`, `fields`, `foot_notes`, `mushaf`, `page`, `per_page` | `content.translations.read` |
 | `/api/quran/tafsirs/{tafsir_id}` | `/quran/tafsirs/{tafsir_id}` | `chapter_number`, `juz_number`, `page_number`, `hizb_number`, `rub_el_hizb_number`, `ruku_number`, `manzil_number`, `verse_key`, `fields`, `mushaf`, `words`, `page`, `per_page` | `content.tafsirs.read` |
 
 ### Resources
@@ -287,6 +287,7 @@ Shared script query parameters: `chapter_number`, `juz_number`, `page_number`, `
 | `/api/quran/resources/recitation_styles` | `/resources/recitation_styles` | none | `content.audio.read` |
 | `/api/quran/resources/chapter_reciters` | `/resources/chapter_reciters` | `language` | `content.audio.read` |
 | `/api/quran/resources/languages` | `/resources/languages` | `language` | `content.metadata.read` |
+| `/api/quran/resources/mushafs` | `/resources/mushafs` | `language` | `content.metadata.read` |
 | `/api/quran/resources/chapter_infos` | `/resources/chapter_infos` | `language` | `content.metadata.read` |
 | `/api/quran/resources/verse_media` | `/resources/verse_media` | none | `content.metadata.read` |
 
@@ -322,7 +323,7 @@ Shared ayah-recitation query parameters: `chapter_number`, `juz_number`, `page_n
 
 | Route | Upstream | Query Parameters | Scope |
 | --- | --- | --- | --- |
-| `/api/audio/quranic_audio/qaris` | `/audio/qaris` | `section_id`, `home`, `language` | `content.audio.read` |
+| `/api/audio/quranic_audio/qaris` | `/audio/qaris` | `section_id`, `home`, `language`, `page`, `per_page` | `content.audio.read` |
 | `/api/audio/quranic_audio/qaris/{id}` | `/audio/qaris/{id}` | none | `content.audio.read` |
 | `/api/audio/quranic_audio/qaris/{id}/audio_files` | `/audio/qaris/{id}/audio_files` | none | `content.audio.read` |
 | `/api/audio/quranic_audio/qaris/{id}/related` | `/audio/qaris/{id}/related` | none | `content.audio.read` |
@@ -349,19 +350,19 @@ Production only upstream. Requires the `qiraat.read` OAuth2 scope.
 
 | Route | Upstream | Query Parameters | Scope |
 | --- | --- | --- | --- |
-| `/api/quran/qiraat/readers` | `/qiraat/readers` | `language` | `qiraat.read` |
-| `/api/quran/qiraat/verses/{verse_key}` | `/qiraat/verses/{verse_key}` | `language`, `readers`, `include_transmitters` | `qiraat.read` |
-| `/api/quran/qiraat/chapters/{chapter_number}` | `/qiraat/chapters/{chapter_number}` | `language`, `page`, `per_page` (`1..=50`), `readers` | `qiraat.read` |
-| `/api/quran/qiraat/junctures/{juncture_id}` | `/qiraat/junctures/{juncture_id}` | `language` | `qiraat.read` |
+| `/api/quran/qiraat/readers` | `/qiraat/readers` | `language`, `include`, `page`, `per_page` | `qiraat.read` |
+| `/api/quran/qiraat/verses/{verse_key}` | `/qiraat/verses/{verse_key}` | `language`, `readers`, `include`, `include_transmitters`, `text_field` | `qiraat.read` |
+| `/api/quran/qiraat/chapters/{chapter_number}` | `/qiraat/chapters/{chapter_number}` | `language`, `page`, `per_page` (`1..=100`), `readers`, `include`, `text_field` | `qiraat.read` |
+| `/api/quran/qiraat/junctures/{juncture_id}` | `/qiraat/junctures/{juncture_id}` | `language`, `include`, `text_field` | `qiraat.read` |
 
 ### Quran Reflect
 
-Requires the `quran_reflect.read` OAuth2 scope.
+Requires the `post.read` OAuth2 scope.
 
 | Route | Upstream | Query Parameters | Scope |
 | --- | --- | --- | --- |
-| `/api/quran/quran_reflect/posts` | Quran Reflect `/posts` | `page`, `per_page`, `limit`, `language`, `languages`, `filter[postTypeIds]`, `filter[verseKeys]`, `filter[chapterIds]`, `filter[tags]`, `include`, `sort` | `quran_reflect.read` |
-| `/api/quran/quran_reflect/posts/{post_id}` | Quran Reflect `/posts/{post_id}` | `include`, `language` | `quran_reflect.read` |
+| `/api/quran/quran_reflect/posts` | Quran Reflect `/posts/feed` | `page`, `per_page`, `limit`, `tab`, `language`, `languages`, `filter[...]` (e.g. `filter[postTypeIds]`, `filter[strictLanguages]`, `filter[references][0][...]`), `include`, `sort` | `post.read` |
+| `/api/quran/quran_reflect/posts/{post_id}` | Quran Reflect `/posts/{post_id}` | `include`, `language` | `post.read` |
 
 ### Search
 

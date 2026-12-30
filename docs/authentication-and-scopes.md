@@ -42,7 +42,7 @@ Set `QURAN_OAUTH_LEGACY_SCOPE=false` (default) for newer credentials issued with
 | `OAuthScope::ContentAnswersRead` | `content.answers.read` | `content` | Answers by ayah, answer thread by ID, answer count |
 | `OAuthScope::ContentMetadataRead` | `content.metadata.read` | `content` | Languages, chapter infos, verse media |
 | `OAuthScope::QiraatRead` | `qiraat.read` | `qiraat.read` | Qira'at readers, verses, chapters, junctures |
-| `OAuthScope::QuranReflectRead` | `quran_reflect.read` | `quran_reflect.read` | Quran Reflect posts and post details |
+| `OAuthScope::QuranReflectRead` | `post.read` | `post.read` | Quran Reflect posts feed and post details |
 | `OAuthScope::Search` | `search` | `search` | Search API |
 
 ## Handling Insufficient Scopes

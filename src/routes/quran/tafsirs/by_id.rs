@@ -1,7 +1,7 @@
 use crate::{
     core::{
         http_response::{ApiResult, err_response},
-        request::{QueryParams, filter_query, validate_positive},
+        request::{QueryParams, filter_query, validate_pagination, validate_positive},
     },
     domain::scopes::OAuthScope,
     infrastructure::observability::new_request_id,
@@ -20,6 +20,9 @@ pub async fn handler(
         return Err(err_response(error, new_request_id()));
     }
     let filtered = filter_query(&params, TAFSIR_QUERY_PARAMS);
+    if let Err(error) = validate_pagination(&filtered, 50) {
+        return Err(err_response(error, new_request_id()));
+    }
     let path = format!("quran/tafsirs/{tafsir_id}");
     proxy_content(
         &state,

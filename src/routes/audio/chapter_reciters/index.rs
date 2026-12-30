@@ -6,7 +6,7 @@ use crate::{
     domain::scopes::OAuthScope,
     infrastructure::observability::new_request_id,
     providers::quran_foundation::adapter::CacheProfile,
-    routes::common::{AppState, LANGUAGE_QUERY_PARAMS, proxy_content},
+    routes::common::{AppState, LANGUAGE_QUERY_PARAMS, proxy_content_collection},
 };
 use axum::extract::{Query, State};
 use serde_json::Value;
@@ -19,12 +19,13 @@ pub async fn handler(
     if let Err(error) = validate_language(&filtered) {
         return Err(err_response(error, new_request_id()));
     }
-    proxy_content(
+    proxy_content_collection(
         &state,
         "resources/chapter_reciters",
         &filtered,
         OAuthScope::ContentAudioRead,
         CacheProfile::Metadata,
+        "reciters",
     )
     .await
 }
