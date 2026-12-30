@@ -7,8 +7,8 @@ pub enum ApiError {
     BadRequest(String),
     #[error("Resource not found: {0}")]
     NotFound(String),
-    #[error("Unauthorized")]
-    Unauthorized,
+    #[error("Unauthorized: {0}")]
+    Unauthorized(String),
     #[error("Forbidden: {0}")]
     Forbidden(String),
     #[error("Rate limit exceeded")]
@@ -32,7 +32,7 @@ impl ApiError {
         match self {
             Self::BadRequest(_) => StatusCode::BAD_REQUEST,
             Self::NotFound(_) => StatusCode::NOT_FOUND,
-            Self::Unauthorized => StatusCode::UNAUTHORIZED,
+            Self::Unauthorized(_) => StatusCode::UNAUTHORIZED,
             Self::Forbidden(_) => StatusCode::FORBIDDEN,
             Self::RateLimited => StatusCode::TOO_MANY_REQUESTS,
             Self::Unavailable | Self::Configuration(_) => StatusCode::SERVICE_UNAVAILABLE,
@@ -48,7 +48,7 @@ impl ApiError {
         match self {
             Self::BadRequest(_) => "BAD_REQUEST",
             Self::NotFound(_) => "NOT_FOUND",
-            Self::Unauthorized => "UNAUTHORIZED",
+            Self::Unauthorized(_) => "UNAUTHORIZED",
             Self::Forbidden(_) => "INSUFFICIENT_SCOPE",
             Self::RateLimited => "RATE_LIMITED",
             Self::Unavailable | Self::Configuration(_) => "SERVICE_UNAVAILABLE",
@@ -71,7 +71,7 @@ impl ApiError {
         match self {
             Self::BadRequest(message) => message.clone(),
             Self::NotFound(message) => message.clone(),
-            Self::Unauthorized => "Upstream authentication failed.".into(),
+            Self::Unauthorized(message) => message.clone(),
             Self::Forbidden(message) => message.clone(),
             Self::RateLimited => "Too many requests. Please retry later.".into(),
             Self::Unavailable => "The service is temporarily unavailable.".into(),

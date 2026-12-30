@@ -25,6 +25,12 @@ struct OAuthTokenResponse {
     expires_in: u64,
 }
 
+#[derive(Deserialize)]
+struct OAuthErrorResponse {
+    error: Option<String>,
+    error_description: Option<String>,
+}
+
 pub struct TokenManager {
     client: Client,
     oauth_base_url: String,
@@ -126,36 +132,70 @@ impl TokenManager {
         };
 
         let status = response.status();
-        if status == StatusCode::FORBIDDEN {
-            warn!(
-                upstream = "quran_foundation_oauth",
-                scope = scope_key,
-                status = status.as_u16(),
-                latency_ms = started.elapsed().as_millis() as u64,
-                "OAuth scope denied"
-            );
-            return Err(ApiError::Forbidden(format!(
-                "Client credentials are not authorized for scope '{scope_key}'"
-            )));
-        }
-        if status == StatusCode::UNAUTHORIZED {
-            warn!(
-                upstream = "quran_foundation_oauth",
-                scope = scope_key,
-                status = status.as_u16(),
-                latency_ms = started.elapsed().as_millis() as u64,
-                "OAuth client authentication failed"
-            );
-            return Err(ApiError::Unauthorized);
-        }
-        if status == StatusCode::TOO_MANY_REQUESTS {
-            return Err(ApiError::RateLimited);
-        }
         if !status.is_success() {
+            let oauth_error =
+                tokio::time::timeout(self.token_timeout, response.json::<OAuthErrorResponse>())
+                    .await
+                    .ok()
+                    .and_then(Result::ok);
+
+            let error_code = oauth_error
+                .as_ref()
+                .and_then(|e| e.error.as_deref())
+                .unwrap_or("");
+            let error_desc = oauth_error
+                .as_ref()
+                .and_then(|e| e.error_description.as_deref())
+                .unwrap_or("");
+
+            if status == StatusCode::FORBIDDEN
+                || error_code == "invalid_scope"
+                || error_code == "access_denied"
+            {
+                warn!(
+                    upstream = "quran_foundation_oauth",
+                    scope = scope_key,
+                    status = status.as_u16(),
+                    oauth_error = error_code,
+                    latency_ms = started.elapsed().as_millis() as u64,
+                    "OAuth scope rejected"
+                );
+                return Err(ApiError::Forbidden(format!(
+                    "Client credentials are not authorized for scope '{scope_key}'"
+                )));
+            }
+
+            if status == StatusCode::UNAUTHORIZED
+                || error_code == "invalid_client"
+                || error_code == "unauthorized_client"
+            {
+                warn!(
+                    upstream = "quran_foundation_oauth",
+                    scope = scope_key,
+                    status = status.as_u16(),
+                    oauth_error = error_code,
+                    latency_ms = started.elapsed().as_millis() as u64,
+                    "OAuth client authentication failed"
+                );
+                let message = if error_code == "invalid_client" {
+                    "OAuth client authentication failed: invalid or environment-mismatched client credentials."
+                } else if !error_desc.is_empty() {
+                    "OAuth client authentication failed."
+                } else {
+                    "Upstream authentication failed."
+                };
+                return Err(ApiError::Unauthorized(message.into()));
+            }
+
+            if status == StatusCode::TOO_MANY_REQUESTS {
+                return Err(ApiError::RateLimited);
+            }
+
             warn!(
                 upstream = "quran_foundation_oauth",
                 scope = scope_key,
                 status = status.as_u16(),
+                oauth_error = error_code,
                 latency_ms = started.elapsed().as_millis() as u64,
                 "OAuth token endpoint returned error"
             );

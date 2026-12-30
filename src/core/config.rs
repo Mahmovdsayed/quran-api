@@ -30,7 +30,6 @@ pub struct Config {
 
 impl Config {
     pub fn from_env() -> Result<Self, ApiError> {
-        #[cfg(debug_assertions)]
         let _ = dotenvy::dotenv();
 
         let get = |key: &str| std::env::var(key).unwrap_or_default().trim().to_owned();
@@ -127,7 +126,42 @@ impl Config {
             ));
         }
 
+        config.validate_environment_consistency()?;
+
         Ok(config)
+    }
+
+    pub fn validate_environment_consistency(&self) -> Result<(), ApiError> {
+        let api_env = is_quran_foundation_prelive(&self.quran_api_base_url);
+        let oauth_env = is_quran_foundation_prelive(&self.quran_oauth_base_url);
+        if let (Some(api_prelive), Some(oauth_prelive)) = (api_env, oauth_env)
+            && api_prelive != oauth_prelive
+        {
+            return Err(ApiError::Configuration(
+                "QURAN_API_BASE_URL and QURAN_OAUTH_BASE_URL mix pre-live and production environments".into(),
+            ));
+        }
+        if let (Some(api_prelive), Some(search_prelive)) = (
+            api_env,
+            is_quran_foundation_prelive(&self.quran_search_base_url),
+        ) && api_prelive != search_prelive
+        {
+            return Err(ApiError::Configuration(
+                "QURAN_API_BASE_URL and QURAN_SEARCH_BASE_URL mix pre-live and production environments".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn is_quran_foundation_prelive(url: &str) -> Option<bool> {
+    let lower = url.to_ascii_lowercase();
+    if lower.contains("prelive") && lower.contains("quran.foundation") {
+        Some(true)
+    } else if lower.contains("quran.foundation") {
+        Some(false)
+    } else {
+        None
     }
 }
 

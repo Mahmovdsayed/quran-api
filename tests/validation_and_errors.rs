@@ -91,7 +91,7 @@ fn maps_errors_to_http_statuses_and_codes() {
         StatusCode::NOT_FOUND
     );
     assert_eq!(
-        ApiError::Unauthorized.status_code(),
+        ApiError::Unauthorized("bad client".into()).status_code(),
         StatusCode::UNAUTHORIZED
     );
     assert_eq!(

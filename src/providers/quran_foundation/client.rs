@@ -36,6 +36,11 @@ impl QuranFoundationClient {
     pub fn new(config: &Config) -> Result<Self, ApiError> {
         let request_timeout = Duration::from_secs(config.http_timeout_seconds.max(1));
         let client = Client::builder()
+            .user_agent(concat!(
+                env!("CARGO_PKG_NAME"),
+                "/",
+                env!("CARGO_PKG_VERSION")
+            ))
             .connect_timeout(Duration::from_secs(
                 config.http_connect_timeout_seconds.max(1),
             ))
@@ -293,7 +298,9 @@ async fn map_upstream_status(status: StatusCode, response: Response) -> ApiError
         StatusCode::BAD_REQUEST => {
             ApiError::BadRequest(body_message.unwrap_or_else(|| "Invalid upstream request".into()))
         }
-        StatusCode::UNAUTHORIZED => ApiError::Unauthorized,
+        StatusCode::UNAUTHORIZED => ApiError::Unauthorized(
+            body_message.unwrap_or_else(|| "Upstream rejected access token or client ID.".into()),
+        ),
         StatusCode::FORBIDDEN => ApiError::Forbidden(
             body_message.unwrap_or_else(|| "Insufficient permissions or OAuth scope".into()),
         ),
